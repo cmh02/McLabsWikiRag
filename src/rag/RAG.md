@@ -1,6 +1,6 @@
 # MCLabs Wiki RAG System Documentation
 
-Welcome to the technical documentation for the MCLabs Retrieval-Augmented Generation (RAG) system. This document explains the architecture, components, persistent storage model, scaling configuration, scoring modifiers, and prompt guidelines that power automated wiki queries and support ticket answering.
+Welcome to the technical documentation for the MCLabs Retrieval-Augmented Generation (RAG) system. This document explains the architecture, components, persistent storage model, scaling configuration, scoring modifiers, and prompt guidelines that power automated wiki and FAQ queries.
 
 ---
 
@@ -29,9 +29,6 @@ Welcome to the technical documentation for the MCLabs Retrieval-Augmented Genera
    - [Prompt Configuration](#prompt-configuration)
    - [Conflict Resolution & Translations](#conflict-resolution--translations)
 7. [Configuration & Environment Variables](#7-configuration--environment-variables)
-8. [Scaling & Deployment Setup](#8-scaling--deployment-setup)
-   - [Stateless Serving Dynos](#stateless-serving-dynos)
-   - [Rolling Deployments & Session Tracking](#rolling-deployments--session-tracking)
 
 ---
 
@@ -46,9 +43,9 @@ graph TD
         F[Help QA File/DB Dumps] -->|Parse & Map Date| FC[FAQ Chunks]
         SC[semantic_cache_raw.json] -->|Q&A Pairs| SCC[Cache Questions]
         
-        WC -->|text-embedding-004| WE[Document Vectors]
-        FC -->|text-embedding-004| FE[Document Vectors]
-        SCC -->|text-embedding-004| SCE[Cache Vectors]
+        WC -->|Configured embedding model| WE[Document Vectors]
+        FC -->|Configured embedding model| FE[Document Vectors]
+        SCC -->|Configured embedding model| SCE[Cache Vectors]
         
         WE & FE -->|normalize L2| FAISS[FAISS IndexFlatIP]
         FAISS -->|Save to disk| FAISSD[wiki.index]
@@ -60,7 +57,7 @@ graph TD
     end
 
     subgraph Query / Runtime Phase (Serving Stage)
-        U[User Query / Ticket Message] -->|text-embedding-001| QV[Query Vector]
+        U[User Query] -->|Configured embedding model| QV[Query Vector]
         QV -->|normalize L2| QVN[Normalized Query]
         
         QVN -->|Search k=1| FAISSCacheSearch[FAISS Semantic Cache Search]
@@ -80,8 +77,8 @@ graph TD
         SM -->|Apply Season Boost| SM
         
         SM -->|Sort & Slice Top K| Context[Context Text]
-        Context & U --> LLM[Gemini 2.5/3.5]
-        LLM -->|Generate Answer| Answer[Final Response / Ticket Message]
+        Context & U --> LLM[Gemini]
+        LLM -->|Generate Answer| Answer[Final Response]
     end
 ```
 
@@ -89,7 +86,7 @@ graph TD
 
 ## 2. Data Representation (`RagDocument`)
 
-To ensure type-safety and structured data transfer across all stages of RAG, the system utilizes a unified Pydantic model defined in [document.py](file:///Users/chrishinkson/Programming/Personal%20Projects/MCLabs/McLabsWikiGpt/src/rag/document.py).
+To ensure type-safety and structured data transfer across all stages of RAG, the system utilizes a unified Pydantic model defined in [document.py](document.py).
 
 ### DocumentSource Enum
 An enum that classifies the document origin:
@@ -110,7 +107,7 @@ class RagDocument(BaseModel):
 
 ## 3. Prework Stage: Data Ingestion & Indexing (`MCL_WikiEmbedder`)
 
-The [MCL_WikiEmbedder](file:///Users/chrishinkson/Programming/Personal%20Projects/MCLabs/McLabsWikiGpt/src/rag/docfetch.py#L41) class is responsible for harvesting source text, transforming it into vector embeddings, and building the FAISS vector database.
+The [MCL_WikiEmbedder](docfetch.py) class is responsible for harvesting source text, transforming it into vector embeddings, and building the FAISS vector database.
 
 ### Wiki Article Ingestion
 * **Source**: MediaWiki Action API at `https://labs-mc.com/w/api.php`.
@@ -136,9 +133,9 @@ The [MCL_WikiEmbedder](file:///Users/chrishinkson/Programming/Personal%20Project
   * **Overlap**: 50 words (retains semantic context at page boundaries)
 
 ### Generating Vector Embeddings
-* **Embedding Model**: `text-embedding-004` (via the Google GenAI SDK).
+* **Embedding Model**: The configured Gemini embedding model, with the same model and dimensions used for ingestion and retrieval.
 * **Batching**: Inputs are processed in batches (max 100 chunks per request) to comply with API rate limits.
-* **Normalization**: The embedding vectors are stacked and normalized using `faiss.normalize_L2` before being added to a `faiss.IndexFlatIP(768)` index. Since the vectors are L2-normalized, the inner product calculations act as exact cosine similarity.
+* **Normalization**: The embedding vectors are stacked and normalized using `faiss.normalize_L2` before being added to a `faiss.IndexFlatIP` index. Since the vectors are L2-normalized, the inner product calculations act as exact cosine similarity.
 
 ### Adding a New Data Type
 To add a new data type (e.g., game manuals, announcements) to the prework stage:
@@ -170,22 +167,23 @@ To add a new data type (e.g., game manuals, announcements) to the prework stage:
 
 ## 4. Storage, Persistence & Runtime Loading (`MCL_WikiDocLoader`)
 
-To optimize production performance and decouple the serving layer from ingestion APIs, the serving layer loads pre-computed index files from disk using [MCL_WikiDocLoader](file:///Users/chrishinkson/Programming/Personal%20Projects/MCLabs/McLabsWikiGpt/src/rag/docloader.py#L13).
+To optimize production performance and decouple the serving layer from ingestion APIs, the serving layer loads pre-computed index files from disk using [MCL_WikiDocLoader](docloader.py).
 
 ### Persistence Files
 When the preprocessing stage finishes, it writes the vector store and document registry into the `embeddings/` directory:
 1. **`embeddings/wiki.index`**: A FAISS binary file storing normalized document vectors.
-2. **`embeddings/wiki_docs.json`**: A serialized JSON file storing the list of document metadata dictionaries (previously saved as a Python pickle file `wiki_docs.pkl`).
+2. **`embeddings/wiki_docs.json`**: A serialized JSON file storing the list of document metadata dictionaries.
+3. **`embeddings/semantic_cache.index`** and **`embeddings/semantic_cache_answers.json`**: The optional cache vectors and corresponding answers.
 
 ### Persistent Volume Configuration
 In cloud environments like Railway, the `embeddings/` directory is mapped to a persistent volume. Its base path is specified via the `RAILWAY_DATA_DIRECTORY` environment variable, ensuring the files persist across builds, redeploys, and container restarts.
 
 ### Runtime Load Flow
-* During application startup in [api.py](file:///Users/chrishinkson/Programming/Personal%20Projects/MCLabs/McLabsWikiGpt/src/api.py), `app.state.InstanceWikiDocLoader` is initialized.
+* When RAG is configured, [api.py](../api.py) initializes the loader during application startup.
 * `MCL_WikiDocLoader.loadIndexAndDocuments()` is called, which:
   1. Reads the FAISS index from disk via `faiss.read_index()`.
   2. Parses and validates the JSON metadata registry into a list of Pydantic `RagDocument` models using `RagDocument.model_validate(doc)`.
-* The loader instance is then injected into the [MCL_WikiRag](file:///Users/chrishinkson/Programming/Personal%20Projects/MCLabs/McLabsWikiGpt/src/rag/rag.py#L37) constructor.
+* The loader instance is then injected into the [MCL_WikiRag](rag.py) constructor. Backend Python code can call `app.state.InstanceRag.queryPipeline(question)` to get the answer and source documents.
 
 ---
 
@@ -194,7 +192,7 @@ In cloud environments like Railway, the `embeddings/` directory is mapped to a p
 The `MCL_WikiRag` class manages user queries, similarity searches, and custom score/distance modifications.
 
 ### Query Processing
-1. The incoming user query is embedded using Google Gemini's `text-embedding-001` (Task type: `RETRIEVAL_QUERY`).
+1. The incoming user query is embedded using Google Gemini's `Configured embedding model` (Task type: `RETRIEVAL_QUERY`).
 2. The query vector is normalized with `faiss.normalize_L2`.
 3. **Semantic Cache Lookup**:
    - The query is matched against the `semantic_cache.index` (containing pre-defined questions) to find the closest match ($k=1$).
@@ -247,7 +245,6 @@ The prompt embeds the context chunks and the user's question, applying the follo
 * **Strict Classification & Fallback ("UNANSWERABLE")**:
   - If the user query does not contain an actual question, inquiry, or request for information (e.g., greetings, statements, thank-yous), the model must output exactly `UNANSWERABLE`.
   - If the context does not contain enough information or if the answer is unknown, the model must output exactly `UNANSWERABLE`.
-  - If the model returns `UNANSWERABLE` for support tickets, the system skips appending an automated response, letting staff handle the ticket manually.
 * **Medium Length**: The model is instructed to provide a medium-length answer with details while being concise.
 * **Recency Preference**: Prefer FAQ chunks if present. If multiple context chunks conflict, the most recent chunk is preferred.
 
@@ -260,34 +257,18 @@ The prompt embeds the context chunks and the user's question, applying the follo
 
 ## 7. Configuration & Environment Variables
 
-All parameters are loaded from environment variables. If any are missing or invalid, the initialization of RAG components will raise a `ValueError`.
+The backend reads RAG settings from environment variables. Set `GOOGLE_GEMINI_API_KEY` to enable RAG, or set `CONFIG_AI=false` to run only the health check.
 
 | Variable | Type | Description |
 |---|---|---|
-| `GOOGLE_GEMINI_API_KEY` | String | Developer access token for Google Gemini APIs (Required). |
-| `GOOGLE_GEMINI_MODEL` | String | Generative text model to use (e.g., `gemini-2.5-flash`) (Required). |
-| `RAILWAY_DATA_DIRECTORY` | String | Path to the persistent storage directory where `embeddings/` are stored (Required). |
-| `RAG_HP_SOURCESCALE_WIKI` | Float | Scaling multiplier applied to Wiki articles (Required). |
-| `RAG_HP_SOURCESCALE_FAQ` | Float | Scaling multiplier applied to Help Question/FAQ chunks (Required). |
-| `RAG_HP_RECENCYHALFLIFE` | Float | Decay half-life in days for FAQs (Required). |
-| `RAG_HP_SEASONBOOST` | Float | Boost multiplier for current-season FAQs (since May 1st) (Required). |
-| `RAG_HP_SEMANTIC_CACHE_THRESHOLD` | Float | Minimum similarity score (0.0 to 1.0) required to consider a semantic cache query as matching (Required). |
-
----
-
-## 8. Scaling & Deployment Setup
-
-The RAG system is engineered for scale, reliability, and smooth rolling updates in production environments.
-
-### Stateless Serving Dynos
-Because building vector indices is resource-intensive and requires API access to generate embeddings, the **Serving Layer** and the **Ingestion Layer** are separated:
-* **Ingestion (Prework)**: Run as a one-off administration command or scheduled job. It generates the index and saves the JSON registry to `RAILWAY_DATA_DIRECTORY`.
-* **Serving (FastAPI)**: Serving dynos are stateless. At startup, they load the pre-computed FAISS index and JSON documents directly into memory from the persistent volume mount. This allows the API to serve retrieval requests with sub-millisecond local calculations, with zero dependency on the MediaWiki API or raw document chunking.
-
-### Rolling Deployments & Session Tracking
-To prevent alert spam and track active deployments during horizontal scaling and rolling restarts:
-1. On startup, each FastAPI server generates a unique UUID `session_id` and registers it in MongoDB.
-2. The active session is registered under the `"backend"` service name. The newest starting instance automatically takes over the active session slot.
-3. During container shutdown (e.g., when a scale-down or rolling deployment terminates older dynos), the shutting-down instance queries MongoDB:
-   - If its `session_id` is still the active session, it notifies the administrative Discord channel of the shutdown.
-   - If its `session_id` is not active (because a newer instance took over), it shuts down silently, avoiding redundant notifications.
+| `CONFIG_AI` | Boolean | Enables RAG startup when a Gemini API key is present. Defaults to `true`. |
+| `GOOGLE_GEMINI_API_KEY` | String | Developer access token for Google Gemini APIs. |
+| `GOOGLE_GEMINI_MODEL` | String | Text generation model. Required when RAG starts. |
+| `GOOGLE_EMBEDDING_MODEL` | String | Model used to build and query the index. Required when RAG starts. |
+| `GOOGLE_EMBEDDING_DIMENSIONS` | Integer | Vector dimension of the stored index. Required when RAG starts. |
+| `RAILWAY_DATA_DIRECTORY` | String | Directory containing `embeddings/`. Defaults to `data`. |
+| `RAG_HP_SOURCESCALE_WIKI` | Float | Wiki article score multiplier. Defaults to 1.0. |
+| `RAG_HP_SOURCESCALE_FAQ` | Float | FAQ score multiplier. Defaults to 1.0. |
+| `RAG_HP_RECENCYHALFLIFE` | Float | FAQ decay half-life in days. Defaults to 90. |
+| `RAG_HP_SEASONBOOST` | Float | Current-season FAQ score multiplier. Defaults to 1.1. |
+| `RAG_HP_SEMANTIC_CACHE_THRESHOLD` | Float | Minimum cache match similarity. Required when RAG starts. |

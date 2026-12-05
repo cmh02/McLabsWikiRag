@@ -4,14 +4,13 @@ MCLabs Wiki RAG - Document Loader
 Author: Chris Hinkson @cmh02
 '''
 
+import logging
 import os
 import json
 import faiss
 import numpy as np
 from typing import List, Dict
-from mcl_common.logger import MCL_Logger
-from mcl_common.enum import RagIndexType
-from src.rag.document import RagDocument
+from src.rag.document import RagDocument, RagIndexType
 
 class MCL_WikiDocLoader():
 
@@ -55,7 +54,7 @@ class MCL_WikiDocLoader():
 		self.documents: Dict[RagIndexType, List[RagDocument]] = {}
 
 		# Log creation
-		self.logger = MCL_Logger.setup_logger("MCL_API_Logger")
+		self.logger = logging.getLogger(__name__)
 		self.logger.info("New WikiDocLoader instance created!")
 
 	# Load the FAISS index and documents from disk

@@ -8,6 +8,11 @@ from enum import Enum
 from typing import Optional
 from pydantic import BaseModel, Field
 
+class RagIndexType(Enum):
+    HEAVY = "heavy"
+    CACHE = "cache"
+
+
 class DocumentSource(str, Enum):
     """
     # Document Source Enum

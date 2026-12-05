@@ -9,7 +9,7 @@ MODULE IMPORTS
 '''
 
 # System
-import os
+import logging
 import datetime
 from typing import Dict
 
@@ -24,10 +24,8 @@ from google import genai
 from google.genai import types
 
 # MCL Packages
-from mcl_common.logger import MCL_Logger
-from mcl_common.enum import RagIndexType
 from src.rag.docloader import MCL_WikiDocLoader
-from src.rag.document import RagDocument, DocumentSource
+from src.rag.document import RagDocument, RagIndexType, DocumentSource
 
 '''
 RAG CLASS
@@ -76,7 +74,7 @@ class MCL_WikiRag():
 		self.cacheThreshold: float = cacheThreshold
 
 		# Set up logger
-		self.logger = MCL_Logger.setup_logger("MCL_API_Logger")
+		self.logger = logging.getLogger(__name__)
 		self.logger.info(f"New WikiRag instance created with model: {self.generationModelName}!")
 
 	# Full pipeline function to handle a user query
@@ -86,8 +84,8 @@ class MCL_WikiRag():
 		queryVector = self._embedQuery(question)
 
 		# Normalize the query vector for cosine similarity search
-		queryVectorNorm = queryVector.copy()
-		faiss.normalize_L2(queryVectorNorm.reshape(1, -1))
+		queryVectorNorm = queryVector.reshape(1, -1).copy()
+		faiss.normalize_L2(queryVectorNorm)
 
 		# Search cache index for the single nearest neighbor
 		if checkSemanticCache:
@@ -148,6 +146,8 @@ class MCL_WikiRag():
 
 		# Sort results by type and date
 		for score, index in zip(distances[0], indices[0]):
+			if index == -1:
+				continue
 
 			# Get the document
 			doc: RagDocument | None = self.docLoader.getDocument(

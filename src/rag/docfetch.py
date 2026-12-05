@@ -9,13 +9,13 @@ MODULE IMPORTS
 '''
 
 # System
+import logging
 import os
 import json
 import datetime
 
 # Vector Database
 import faiss
-from faiss import extra_wrappers
 
 # Data Handling
 import numpy as np
@@ -29,8 +29,6 @@ from google import genai
 from google.genai import types
 
 # MCL Packages
-from mcl_common.config import settings
-from mcl_common.logger import MCL_Logger
 from src.rag.document import RagDocument, DocumentSource
 
 '''
@@ -75,7 +73,7 @@ class MCL_WikiEmbedder():
 		self.documents = []
 
 		# Log creation
-		self.logger = MCL_Logger.setup_logger("MCL_API_Logger")
+		self.logger = logging.getLogger(__name__)
 		self.logger.info(f"New WikiEmbedder instance created!")
 
 	# Main function to fetch, chunk, embed, and index wiki pages
