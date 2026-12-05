@@ -24,8 +24,8 @@ from google import genai
 from google.genai import types
 
 # MCL Packages
-from src.rag.docloader import MCL_WikiDocLoader
-from src.rag.document import RagDocument, RagIndexType, DocumentSource
+from backend.rag.docloader import MCL_WikiDocLoader
+from backend.rag.document import RagDocument, RagIndexType, DocumentSource
 
 '''
 RAG CLASS

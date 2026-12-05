@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from src.rag.config import RagSettings
+from backend.rag.config import RagSettings
 
 
 @asynccontextmanager
@@ -14,9 +14,9 @@ async def lifespan(app: FastAPI):
 
     from google import genai
 
-    from src.rag.docloader import MCL_WikiDocLoader
-    from src.rag.document import DocumentSource
-    from src.rag.rag import MCL_WikiRag
+    from backend.rag.docloader import MCL_WikiDocLoader
+    from backend.rag.document import DocumentSource
+    from backend.rag.rag import MCL_WikiRag
 
     if (
         not settings.google_gemini_model

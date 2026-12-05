@@ -10,7 +10,7 @@ import json
 import faiss
 import numpy as np
 from typing import List, Dict
-from src.rag.document import RagDocument, RagIndexType
+from backend.rag.document import RagDocument, RagIndexType
 
 class MCL_WikiDocLoader():
 
