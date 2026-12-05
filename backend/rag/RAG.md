@@ -107,9 +107,17 @@ class RagDocument(BaseModel):
 
 ## 3. Prework Stage: Data Ingestion & Indexing (`MCL_WikiEmbedder`)
 
-The [MCL_WikiEmbedder](../../offline/docfetch.py) class harvests source text, transforms it into vector embeddings, and builds the FAISS index. It is not used by the live backend.
+The [MediaWikiBridge](../../offline/mediawiki.py) fetches, parses, and chunks wiki pages without importing the embedding pipeline. The [MCL_WikiEmbedder](../../offline/docfetch.py) turns document chunks into vectors and builds the FAISS index. Neither is used by the live backend.
 
-Run `uv run mclabs-index` from the offline project with the desired source flags. See the [offline README](../../offline/README.md) for commands and configuration.
+Pass the bridge's batches to an initialized embedder:
+
+```python
+from offline.document import DocumentSource
+from offline.mediawiki import MediaWikiBridge
+
+embedder.embedDocumentBatches(MediaWikiBridge().iter_chunk_batches(), DocumentSource.WIKI)
+embedder.saveIndexAndDocuments()
+```
 
 ### Wiki Article Ingestion
 * **Source**: MediaWiki Action API at `https://labs-mc.com/w/api.php`.
@@ -130,7 +138,7 @@ Run `uv run mclabs-index` from the offline project with the desired source flags
   ```
 
 ### Chunking Strategy
-* **Sliding Window**: The `_chunkWikiPage` method splits raw text into words by space and compiles sliding slices:
+* **Sliding Window**: The bridge's `chunk_page` method splits raw text on whitespace and compiles sliding slices:
   * **Chunk Size**: 500 words
   * **Overlap**: 50 words (retains semantic context at page boundaries)
 
@@ -143,7 +151,7 @@ Run `uv run mclabs-index` from the offline project with the desired source flags
 To add a new data type (e.g., game manuals, announcements) to the prework stage:
 1. **Define the Parser**: Retrieve raw strings from the source (API, DB, or file).
 2. **Format and Structure**: Create your text chunk and extract metadata (date, title, source).
-3. **Chunk**: Apply the sliding window helper `_chunkWikiPage` to break down large texts.
+3. **Chunk**: Split large texts using a chunking strategy appropriate to the source.
 4. **Generate Embeddings**: Batch the list of chunks and call `embedChunks(chunks)`.
 5. **Normalize and Add to FAISS Index**:
    ```python

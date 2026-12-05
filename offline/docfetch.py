@@ -13,16 +13,13 @@ import logging
 import os
 import json
 import datetime
+from collections.abc import Iterable
 
 # Vector Database
 import faiss
 
 # Data Handling
 import numpy as np
-
-# Web-Related
-import requests
-from bs4 import BeautifulSoup
 
 # Google API
 from google import genai
@@ -34,7 +31,7 @@ from .document import RagDocument, DocumentSource
 '''
 WIKI EMBEDDER CLASS
 
-This class will handle fetching, parsing, chunking, and embedding all of the MCL Wiki pages.
+This class embeds and indexes offline document chunks.
 '''
 
 class MCL_WikiEmbedder():
@@ -65,9 +62,6 @@ class MCL_WikiEmbedder():
 		self.PATH_EMBEDDINGS = os.path.join(self.dataDirectory, 'embeddings/')
 		os.makedirs(self.PATH_EMBEDDINGS, exist_ok=True)
 
-		# MCL Wiki URL
-		self.MCL_WIKI_API_URL = "https://labs-mc.com/w/api.php"
-
 		# Make index and document list
 		self.index = faiss.IndexFlatIP(self.embeddingDimension)
 		self.documents = []
@@ -76,55 +70,36 @@ class MCL_WikiEmbedder():
 		self.logger = logging.getLogger(__name__)
 		self.logger.info(f"New WikiEmbedder instance created!")
 
-	# Main function to fetch, chunk, embed, and index wiki pages
-	def fetchAndEmbedWiki(self, batch_size=10, raw_weight=1.0):
+	def embedDocumentBatches(
+		self,
+		batches: Iterable[Iterable[tuple[str, list[str]]]],
+		source: DocumentSource,
+		raw_weight: float = 1.0,
+	) -> None:
+		"""Embed and index batches of titled chunks from any source."""
 
-		# Initialize the apcontinue parameter for pagination
-		apcontinue = None
-		while True:
-			
-			# Get the next batch of page titles
-			titles, apcontinue = self._getPageTitlesBatch(apcontinue, batch_size=10)
+		for batch in batches:
+			batchEmbeddings = []
+			batchDocuments = []
+			for title, chunks in batch:
+				if not chunks:
+					continue
 
-			# Break the loop if no titles are returned
-			if not titles:
-				break
-			
-			# Get content chunks for all pages in the batch
-			allChunks = {}
-			allEmbeddings = {}
-			for title, content in zip(titles, self._fetchPageContentBatch(titles)):
+				embeddings = self.embedChunks(chunks)
+				if len(embeddings) != len(chunks):
+					raise ValueError(f"Embedding count does not match chunk count for {title!r}")
 
-				# Get chunks and embeddings
-				allChunks[title] = self._chunkWikiPage(content)
+				batchEmbeddings.extend(embeddings)
+				batchDocuments.extend(
+					RagDocument(title=title, content=chunk, source=source, scale=raw_weight)
+					for chunk in chunks
+				)
 
-				# Embed all chunks in the batch
-				allEmbeddings[title] = self.embedChunks(allChunks[title])
-
-			# Flatten embeddings for FAISS
-			flatEmbeddings = [chunkEmbedding for pageEmbeddings in allEmbeddings.values() for chunkEmbedding in pageEmbeddings]
-			embeddingsMatrix = np.vstack(flatEmbeddings).astype('float32')
-			faiss.normalize_L2(embeddingsMatrix)
-			self.index.add(embeddingsMatrix)  # type: ignore
-
-			# Flatten chunks into documents with titles
-			for pageTitle, chunkList in allChunks.items():
-				for chunkText in chunkList:
-					self.documents.append(
-						RagDocument(
-							title=pageTitle,
-							content=chunkText,
-							source=DocumentSource.WIKI,
-							date=None,
-							scale=raw_weight
-						)
-					)
-
-			self.logger.info(f"Processed batch of {len(titles)} pages")
-
-			# Break the loop if there are no more pages to fetch
-			if not apcontinue:
-				break
+			if batchEmbeddings:
+				embeddingsMatrix = np.vstack(batchEmbeddings).astype("float32")
+				faiss.normalize_L2(embeddingsMatrix)
+				self.index.add(embeddingsMatrix)  # type: ignore
+				self.documents.extend(batchDocuments)
 
 		self.logger.info(f"FAISS index has {self.index.ntotal} vectors")
 
@@ -273,54 +248,3 @@ class MCL_WikiEmbedder():
 		if not response.embeddings:
 			return []
 		return [np.array(documentEmbedding.values) for documentEmbedding in response.embeddings]
-
-	# Get a batch of page titles
-	def _getPageTitlesBatch(self, apcontinue=None, batch_size=10):
-		
-		# Define parameters and make API request
-		params = {
-			"action": "query",
-			"list": "allpages",
-			"format": "json",
-			"aplimit": batch_size,
-		}
-		if apcontinue:
-			params["apcontinue"] = apcontinue
-		request = requests.get(self.MCL_WIKI_API_URL, params=params).json()
-
-		# Extract titles and continuation token then return
-		titles = [page["title"] for page in request["query"]["allpages"]]
-		next_continue = request.get("continue", {}).get("apcontinue")
-		return titles, next_continue
-
-	# Fetch and parse a wiki page to extract text content
-	def _fetchPageContentBatch(self, titles: list[str]) -> list[str]:
-		
-		# Make list to hold page contents
-		contents = []
-
-		# Define parameters and make API requests
-		for title in titles:
-			params = {
-				"action": "parse",
-				"page": title,
-				"prop": "text",
-				"format": "json"
-			}
-			response = requests.get(self.MCL_WIKI_API_URL, params=params).json()
-
-			# Parse HTML content to extract text
-			contents.append(BeautifulSoup(markup=response["parse"]["text"]["*"], features="html.parser").get_text())
-			
-		# Return list of page contents
-		return contents
-
-	# Chunk text into smaller pieces for processing
-	def _chunkWikiPage(self, text, chunk_size=500, overlap=50):
-		
-		# Split text into words and yield chunks with overlap
-		chunks = []
-		words = text.split()
-		for i in range(0, len(words), chunk_size - overlap):
-			chunks.append(" ".join(words[i:i+chunk_size]))
-		return chunks
