@@ -29,7 +29,7 @@ from google import genai
 from google.genai import types
 
 # MCL Packages
-from src.rag.document import RagDocument, DocumentSource
+from .document import RagDocument, DocumentSource
 
 '''
 WIKI EMBEDDER CLASS

@@ -109,7 +109,7 @@ class RagDocument(BaseModel):
 
 The [MCL_WikiEmbedder](../../offline/docfetch.py) class harvests source text, transforms it into vector embeddings, and builds the FAISS index. It is not used by the live backend.
 
-From the repository root, install the indexing dependencies with `python -m pip install -r offline/requirements.txt` and import the builder with `from offline.docfetch import MCL_WikiEmbedder`. Initialize it with a Gemini client and the same data directory, embedding model, and vector dimensions as the backend. Call `fetchAndEmbedWiki()` and/or `fetchAndEmbedHelpQuestions(path)`, then `saveIndexAndDocuments()`. To build the optional semantic cache, call `fetchAndEmbedSemanticCache()`; it writes its own index and answer files.
+Run `uv run mclabs-index` from the offline project with the desired source flags. See the [offline README](../../offline/README.md) for commands and configuration.
 
 ### Wiki Article Ingestion
 * **Source**: MediaWiki Action API at `https://labs-mc.com/w/api.php`.

@@ -2,12 +2,12 @@
 
 Run `/ping` to get `Pong!`. The bot registers its slash command globally at startup and connects only to Discord.
 
-From the repository root, install the bot's dependencies and run it with
-`DISCORD_BOT_TOKEN` set in the environment.
+From the repository root, run the bot with `DISCORD_BOT_TOKEN` set in the
+environment. uv installs the dependencies in the bot's own environment.
 
 ```sh
-python -m pip install -r discordbot/requirements.txt
-python discordbot/bot.py
+cd discordbot
+uv run bot.py
 ```
 
 To build its container from the repository root, run
