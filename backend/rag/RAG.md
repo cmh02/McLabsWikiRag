@@ -115,7 +115,8 @@ Pass the bridge's batches to an initialized embedder:
 from offline.document import DocumentSource
 from offline.mediawiki import MediaWikiBridge
 
-embedder.embedDocumentBatches(MediaWikiBridge().iter_chunk_batches(), DocumentSource.WIKI)
+batches = MediaWikiBridge.iterChunkBatches(apiUrl="https://labs-mc.com/w/api.php")
+embedder.embedDocumentBatches(batches, DocumentSource.WIKI)
 embedder.saveIndexAndDocuments()
 ```
 
@@ -138,7 +139,7 @@ embedder.saveIndexAndDocuments()
   ```
 
 ### Chunking Strategy
-* **Sliding Window**: The bridge's `chunk_page` method splits raw text on whitespace and compiles sliding slices:
+* **Sliding Window**: The bridge's `chunkPage` method splits raw text on whitespace and compiles sliding slices:
   * **Chunk Size**: 500 words
   * **Overlap**: 50 words (retains semantic context at page boundaries)
 
