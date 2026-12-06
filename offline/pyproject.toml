@@ -10,10 +10,14 @@ dependencies = [
     "numpy==2.3.3",
     "pydantic==2.11.9",
     "requests==2.32.5",
+    "tqdm>=4.67,<5",
 ]
 
 [project.scripts]
 mclabs-index = "offline.cli:main"
+
+[dependency-groups]
+dev = ["types-tqdm"]
 
 [build-system]
 requires = ["setuptools>=77"]

@@ -6,6 +6,9 @@ Converts document chunks into vectors without depending on their source or
 how the vectors are stored.
 """
 
+from collections.abc import Iterable, Iterator
+from itertools import islice
+from time import sleep
 from typing import Annotated
 
 import numpy as np
@@ -30,6 +33,9 @@ class EmbeddingConfig(BaseModel):
 		description="Gemini task type, such as RETRIEVAL_DOCUMENT for indexed documents."
 	)
 	requestBatchSize: int = Field(gt=0, description="Maximum number of chunks sent in one API request.")
+	requestDelay: float = Field(
+		default=0.0, ge=0, allow_inf_nan=False, description="Seconds to wait between embedding requests."
+	)
 
 
 class EmbeddingManager:
@@ -58,15 +64,45 @@ class EmbeddingManager:
 		    google.genai.errors.APIError: Gemini rejects an embedding request.
 		    ValueError: A chunk is blank or Gemini returns missing or invalid vectors.
 		"""
-		# Validate the chunks before issuing requests.
+		# Validate all supplied chunks before issuing requests.
 		for chunkIndex, chunk in enumerate(chunks):
 			if not chunk.strip():
 				raise ValueError(f"The chunk at index {chunkIndex} must not be blank.")
 
-		# Request and normalize each batch without reordering the results.
-		vectors: list[NDArray[np.float32]] = []
-		for offset in range(0, len(chunks), config.requestBatchSize):
-			batch = chunks[offset:offset + config.requestBatchSize]
+		return list(EmbeddingManager.iterEmbeddings(client, chunks, config))
+
+	@staticmethod
+	def iterEmbeddings(
+		client: genai.Client,
+		chunks: Iterable[str],
+		config: EmbeddingConfig,
+	) -> Iterator[NDArray[np.float32]]:
+		"""Stream Text Embeddings
+
+		Embeds one request batch at a time and pauses between requests, regardless
+		of how the input iterable sources its chunks.
+
+		Args:
+		    client (genai.Client): Configured Gemini client, kept open during iteration.
+		    chunks (Iterable[str]): Text chunks in input order.
+		    config (EmbeddingConfig): Validated embedding and request settings.
+
+		Yields:
+		    NDArray[np.float32]: One normalized vector per input chunk, in input order.
+
+		Raises:
+		    google.genai.errors.APIError: Gemini rejects an embedding request.
+		    ValueError: A chunk is blank or Gemini returns missing or invalid vectors.
+		"""
+		chunkIterator = iter(chunks)
+		offset = 0
+		while batch := list(islice(chunkIterator, config.requestBatchSize)):
+			for chunkIndex, chunk in enumerate(batch, start=offset):
+				if not chunk.strip():
+					raise ValueError(f"The chunk at index {chunkIndex} must not be blank.")
+
+			if offset and config.requestDelay:
+				sleep(config.requestDelay)
 			response = client.models.embed_content(
 				model=config.modelName,
 				contents=batch,
@@ -83,11 +119,8 @@ class EmbeddingManager:
 				)
 
 			for chunkIndex, embedding in enumerate(embeddings, start=offset):
-				vectors.append(
-					EmbeddingManager._normalizeVector(embedding.values, chunkIndex, config.outputDimensions)
-				)
-
-		return vectors
+				yield EmbeddingManager._normalizeVector(embedding.values, chunkIndex, config.outputDimensions)
+			offset += len(batch)
 
 	@staticmethod
 	def _normalizeVector(

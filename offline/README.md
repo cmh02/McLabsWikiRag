@@ -2,24 +2,35 @@
 
 ## Wiki embedding pipeline
 
-Pass a configured Gemini client and wiki settings to the pipeline. It yields
-one `(pageTitle, chunkText, vector)` tuple per chunk without writing to disk:
+Set `GOOGLE_GEMINI_API_KEY` and call the pipeline with a configured Gemini
+client and wiki endpoint:
 
 ```python
+import os
+
+from google import genai
+
 from offline.mediawiki import MediaWikiBridgeConfig
 from offline.pipeline import OfflinePipeline, OfflinePipelineConfig
 
 config = OfflinePipelineConfig(
     mediaWiki=MediaWikiBridgeConfig(apiUrl="https://labs-mc.com/w/api.php"),
 )
-for pageTitle, chunkText, vector in OfflinePipeline.run(config, client):
-    # Pass the chunk and vector to your storage layer.
-    ...
+with genai.Client(api_key=os.environ["GOOGLE_GEMINI_API_KEY"]) as client:
+    OfflinePipeline.run(config, client)
 ```
 
-The wiki stage uses `gemini-embedding-001` with `RETRIEVAL_DOCUMENT` and
-returns L2-normalized, 768-dimensional `float32` vectors. Retrieval against
-these vectors must use the same model and dimensions.
+By default, the wiki pipeline uses `gemini-embedding-001` with
+`RETRIEVAL_DOCUMENT`, requests 25 chunks at a time, and waits one second
+between Gemini requests. Override these settings with `EmbeddingConfig`.
+
+The pipeline writes `wiki.db` in the current directory unless `databasePath`
+is set. The `wiki_chunks` table contains a zero-based integer `id`, the chunk
+`text`, and an `embedding` BLOB. The BLOB stores an L2-normalized,
+little-endian `float32` vector (768 dimensions by default); decode it with
+`numpy.frombuffer(blob, dtype="<f4")`. Use the same model and dimensions for
+retrieval. A successful rerun replaces the table's rows rather than appending
+duplicates. Progress bars report wiki batches fetched and chunks written.
 
 ## Existing index builder
 
