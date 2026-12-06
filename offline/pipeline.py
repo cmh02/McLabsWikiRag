@@ -40,7 +40,7 @@ class WikiCorpusPipelineConfig(BaseModel):
 			taskType="RETRIEVAL_DOCUMENT",
 			outputDimensions=768,
 			requestBatchSize=25,
-			requestDelay=1.0,
+			requestDelay=60.0,
 		),
 		description="Model, dimensions, task type, batch size, and pacing for wiki embeddings.",
 	)
@@ -69,7 +69,7 @@ class SemanticCachePipelineConfig(BaseModel):
 			taskType="SEMANTIC_SIMILARITY",
 			outputDimensions=768,
 			requestBatchSize=25,
-			requestDelay=1.0,
+			requestDelay=60.0,
 		),
 		description="Embedding model, dimensions, and request pacing for semantic similarity.",
 	)
