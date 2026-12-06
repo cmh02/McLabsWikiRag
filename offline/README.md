@@ -1,7 +1,8 @@
 # Offline index builder
 
-Open [run.ipynb](./run.ipynb) to run either build interactively. From the
-repository root, with `GOOGLE_GEMINI_API_KEY` set, you can launch it with:
+Open [run.ipynb](./run.ipynb) to run either build interactively. The setup cell
+loads `offline/.env` for `GOOGLE_GEMINI_API_KEY` without overriding an
+existing environment variable. From the repository root, launch it with:
 
 ```sh
 uv run --project offline --with jupyterlab jupyter lab offline/run.ipynb
@@ -18,9 +19,9 @@ import os
 from google import genai
 
 from offline.mediawiki import MediaWikiBridgeConfig
-from offline.pipeline import OfflinePipeline, OfflinePipelineConfig
+from offline.pipeline import OfflinePipeline, WikiCorpusPipelineConfig
 
-config = OfflinePipelineConfig(
+config = WikiCorpusPipelineConfig(
     mediaWiki=MediaWikiBridgeConfig(apiUrl="https://labs-mc.com/w/api.php"),
 )
 with genai.Client(api_key=os.environ["GOOGLE_GEMINI_API_KEY"]) as client:

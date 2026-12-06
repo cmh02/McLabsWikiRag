@@ -19,8 +19,8 @@ from .embeddings import EmbeddingConfig, EmbeddingManager
 from .mediawiki import MediaWikiBridge, MediaWikiBridgeConfig
 
 
-class OfflinePipelineConfig(BaseModel):
-	"""Offline Pipeline Configuration
+class WikiCorpusPipelineConfig(BaseModel):
+	"""Wiki Corpus Pipeline Configuration
 
 	Defines the wiki source, embedding requests, and SQLite destination.
 	"""
@@ -105,7 +105,7 @@ class OfflinePipeline:
 	"""Offline pipeline entry points for the wiki and semantic cache."""
 
 	@staticmethod
-	def runWikiCorpus(config: OfflinePipelineConfig, client: genai.Client) -> None:
+	def runWikiCorpus(config: WikiCorpusPipelineConfig, client: genai.Client) -> None:
 		"""Build Wiki Embedding Database
 
 		Streams wiki text through embedding requests and replaces the contents
@@ -113,7 +113,7 @@ class OfflinePipeline:
 		Vectors are stored as contiguous, little-endian float32 bytes.
 
 		Args:
-		    config (OfflinePipelineConfig): Validated source, embedding, and SQLite settings.
+		    config (WikiCorpusPipelineConfig): Validated source, embedding, and SQLite settings.
 		    client (genai.Client): Configured Gemini client, owned by the caller.
 
 		Raises:

@@ -9,6 +9,7 @@ dependencies = [
     "google-genai>=2.3.0",
     "numpy==2.3.3",
     "pydantic==2.11.9",
+    "python-dotenv>=1.0,<2",
     "requests==2.32.5",
     "tqdm>=4.67,<5",
 ]
