@@ -1,5 +1,12 @@
 # Offline index builder
 
+Open [run.ipynb](./run.ipynb) to run either build interactively. From the
+repository root, with `GOOGLE_GEMINI_API_KEY` set, you can launch it with:
+
+```sh
+uv run --project offline --with jupyterlab jupyter lab offline/run.ipynb
+```
+
 ## Wiki embedding pipeline
 
 Set `GOOGLE_GEMINI_API_KEY` and call the pipeline with a configured Gemini
@@ -17,7 +24,7 @@ config = OfflinePipelineConfig(
     mediaWiki=MediaWikiBridgeConfig(apiUrl="https://labs-mc.com/w/api.php"),
 )
 with genai.Client(api_key=os.environ["GOOGLE_GEMINI_API_KEY"]) as client:
-    OfflinePipeline.run(config, client)
+    OfflinePipeline.runWikiCorpus(config, client)
 ```
 
 By default, the wiki pipeline uses `gemini-embedding-001` with
@@ -31,6 +38,43 @@ little-endian `float32` vector (768 dimensions by default); decode it with
 `numpy.frombuffer(blob, dtype="<f4")`. Use the same model and dimensions for
 retrieval. A successful rerun replaces the table's rows rather than appending
 duplicates. Progress bars report wiki batches fetched and chunks written.
+
+## Semantic cache pipeline
+
+Provide a JSON file with one entry per answer and one or more question phrasings:
+
+```json
+[
+  {
+    "questions": ["Where is spawn?", "How do I get to spawn?"],
+    "answer": "Use /spawn."
+  }
+]
+```
+
+Run the cache build separately from the wiki build:
+
+```python
+import os
+from pathlib import Path
+
+from google import genai
+
+from offline.pipeline import OfflinePipeline, SemanticCachePipelineConfig
+
+config = SemanticCachePipelineConfig(inputPath=Path("semantic_cache.json"))
+with genai.Client(api_key=os.environ["GOOGLE_GEMINI_API_KEY"]) as client:
+    OfflinePipeline.runSemanticCache(config, client)
+```
+
+The build writes `semantic_cache.db` by default. Each question gets its own
+`SEMANTIC_SIMILARITY` embedding in `questions(id, text, embedding, answer_id)`.
+All phrasings in one group point to the same row in
+`answers(id, text, verified)`. Imported answers use `verified=1`; the schema
+also permits `0` for unverified answers. Embeddings use the same normalized
+little-endian `float32` format as the wiki build. The progress bar counts
+questions written. A successful rerun replaces the cache; a failed build
+preserves the previous rows.
 
 ## Existing index builder
 
