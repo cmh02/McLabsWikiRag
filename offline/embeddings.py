@@ -22,6 +22,13 @@ class EmbeddingConfig(BaseModel):
 	"""Embedding Configuration
 
 	Defines the model, task, vector size, and request batching for input text.
+
+	Attributes:
+	    modelName (str): Required Gemini embedding model identifier, such as gemini-embedding-001.
+	    outputDimensions (int): Required positive number of coordinates per embedding.
+	    taskType (str): Required Gemini task type, such as RETRIEVAL_DOCUMENT or SEMANTIC_SIMILARITY.
+	    requestBatchSize (int): Required positive maximum number of chunks per request.
+	    requestDelay (float): Seconds to wait between requests. Defaults to zero.
 	"""
 	model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
 

@@ -35,6 +35,14 @@ class MediaWikiBridgeConfig(BaseModel):
 	"""MediaWiki Bridge Configuration
 
 	Controls API requests, pagination, and page chunking for one fetch.
+
+	Attributes:
+	    apiUrl (str): Required MediaWiki Action API endpoint, typically ending in /api.php.
+	    batchSize (int): Maximum page titles per listing request. Defaults to 10.
+	    chunkSize (int): Maximum words per chunk. Defaults to 500.
+	    overlap (int): Words shared by adjacent chunks when available. Defaults to 50
+	        and must be smaller than chunkSize.
+	    requestTimeoutSeconds (float): Connect and read timeout per request. Defaults to 30 seconds.
 	"""
 	model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
 

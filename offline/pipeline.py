@@ -23,6 +23,12 @@ class WikiCorpusPipelineConfig(BaseModel):
 	"""Wiki Corpus Pipeline Configuration
 
 	Defines the wiki source, embedding requests, and SQLite destination.
+
+	Attributes:
+	    mediaWiki (MediaWikiBridgeConfig): Required wiki endpoint, pagination, and chunking settings.
+	    embedding (EmbeddingConfig): Defaults to Gemini Embedding 001 with RETRIEVAL_DOCUMENT,
+	        768 dimensions, 25 chunks per request, and a one-second request delay.
+	    databasePath (Path): SQLite destination. Defaults to wiki.db in the current directory.
 	"""
 
 	model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
@@ -45,6 +51,12 @@ class SemanticCachePipelineConfig(BaseModel):
 	"""Semantic Cache Pipeline Configuration
 
 	Defines the source file, embedding requests, and SQLite destination.
+
+	Attributes:
+	    inputPath (Path): Required JSON file containing question groups and their verified answers.
+	    databasePath (Path): SQLite destination. Defaults to semantic_cache.db in the current directory.
+	    embedding (EmbeddingConfig): Must use SEMANTIC_SIMILARITY. Defaults to Gemini Embedding 001
+	        with 768 dimensions, 25 questions per request, and a one-second request delay.
 	"""
 
 	model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
