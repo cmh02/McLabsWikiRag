@@ -216,3 +216,6 @@ helpqa/
 # AI Development
 .agents/
 .tools/
+
+# Database
+*.db
