@@ -1,5 +1,28 @@
 # Offline index builder
 
+## Wiki embedding pipeline
+
+Pass a configured Gemini client and wiki settings to the pipeline. It yields
+one `(pageTitle, chunkText, vector)` tuple per chunk without writing to disk:
+
+```python
+from offline.mediawiki import MediaWikiBridgeConfig
+from offline.pipeline import OfflinePipeline, OfflinePipelineConfig
+
+config = OfflinePipelineConfig(
+    mediaWiki=MediaWikiBridgeConfig(apiUrl="https://labs-mc.com/w/api.php"),
+)
+for pageTitle, chunkText, vector in OfflinePipeline.run(config, client):
+    # Pass the chunk and vector to your storage layer.
+    ...
+```
+
+The wiki stage uses `gemini-embedding-001` with `RETRIEVAL_DOCUMENT` and
+returns L2-normalized, 768-dimensional `float32` vectors. Retrieval against
+these vectors must use the same model and dimensions.
+
+## Existing index builder
+
 From this directory, run `uv run mclabs-index --help` to see the available
 options. The builder does not start a server or require either other application.
 
