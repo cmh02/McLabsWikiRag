@@ -13,39 +13,14 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 
-# Pydantic
-from pydantic_settings import BaseSettings
-
 # Application Support
 from contextlib import asynccontextmanager
 
-# Utility modules
-import yaml
-from pathlib import Path
-
 # Internal Modules
+from .config import ApplicationConfig
 from backend.routes import MasterRouter
 
 
-class ApplicationConfig(BaseSettings):
-	"""Application Configuration
-
-	Manages all configuration for the application.
-	Application is loaded by default from a config.yml located within the backend directory.
-	Any environmental variables, such as those injected by Infisical, will override config.
-
-
-	Attributes:
-		GEMINI_API_KEY (str): API key for Gemini API. Injected by Infisical.
-	"""
-	
-	# Injected at runtime by Infisical
-	GEMINI_API_KEY: str
-
-	@classmethod
-	def load(cls, path: Path = Path("config.yml")) -> "ApplicationConfig":
-		static_data = yaml.safe_load(path.read_text()) if path.exists() else {}
-		return cls(**static_data)
 
 class Backend:
 	"""Backend Application
