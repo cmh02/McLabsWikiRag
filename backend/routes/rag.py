@@ -18,4 +18,19 @@ class RAGRouter:
 		self._registerRoutes()
 
 	def _registerRoutes(self) -> None:
+		self.router.add_api_route(
+			"/provider-status",
+			self.providerStatus,
+			methods=["GET"],
+		)
+		self.router.add_api_route(
+			"/query",
+			self.query,
+			methods=["POST"],
+		)
+
+	def providerStatus(self, request: Request):
+		pass
+
+	def query(self, request: Request):
 		pass
