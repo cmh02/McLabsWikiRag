@@ -18,4 +18,19 @@ class MinecraftStatusRouter:
 		self._registerRoutes()
 
 	def _registerRoutes(self) -> None:
+		self.router.add_api_route(
+			"/server-status",
+			self.getServerStatus,
+			methods=["GET"],
+		)
+		self.router.add_api_route(
+			"/server-player-count",
+			self.getServerPlayerCount,
+			methods=["GET"],
+		)
+
+	def getServerStatus(self, request: Request):
+		pass
+
+	def getServerPlayerCount(self, request: Request):
 		pass
