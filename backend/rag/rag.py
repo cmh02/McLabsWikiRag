@@ -11,13 +11,14 @@ logger = logging.getLogger(__name__)
 
 # Configuration scoped to RAG pipeline
 from backend.config import RagConfiguration
+from backend.rag.embeddings import EmbeddingsManager
 
 # Pipeline dependencies
 import time
 import numpy as np
 from enum import Enum
-from numpy import NDArray
-from google.genai import Client, types
+from numpy.typing import NDArray
+from google.genai import Client
 from pydantic import BaseModel, ConfigDict
 
 class SemanticCacheVerificationStatus(Enum):
@@ -80,32 +81,10 @@ class RagPipeline:
 		if not query:
 			raise ValueError("The provided query cannot be empty !.")
 
-		# Make client for using models in pipeline
 		if not config.api_key:
 			raise ValueError("The provided configuration must include a valid API key !")
-		client: Client = Client(api_key=config.api_key)
-
-		# Get embedding for the query
-		try:
-			response = client.models.embed_content(
-				model=config.embedding_model_name,
-				contents=query,
-				config=types.EmbedContentConfig(
-					task_type=config.embedding_model_task_type,
-					output_dimensionality=config.embedding_model_output_dimensions,
-				),
-			)
-		except Exception as e:
-			logger.error(f"Failed to get embedding for query: `{query}` ! Exception: `{e}` !")
-			raise e
-		if not response.embeddings:
-			raise ValueError(f"Failed to get embedding for query: `{query}` ! No embeddings returned !")
-
-		# Normalize the embedding vector
-		vector: NDArray[np.float32] = RagPipeline._normalizeVector(
-			values=response.embeddings[0].values,
-			outputDimensions=config.embedding_model_output_dimensions,
-		)
+		with Client(api_key=config.api_key) as client:
+			vector: NDArray[np.float32] = EmbeddingsManager.getVector(client, query, config.embeddings)
 
 		# Check semantic cache for pre-defined answers to avoid gen model calls if high confidence
 		cacheConfidence, cacheQuestion, cacheAnswer = RagPipeline._checkSemanticCache(vector, config)
@@ -175,37 +154,3 @@ class RagPipeline:
 			status (SemanticCacheVerificationStatus): Verification status of the cached answer. Defaults to UNVERIFIED.
 		"""
 		pass
-
-	@staticmethod
-	def _normalizeVector(
-		values: list[float] | None,
-		outputDimensions: int
-	) -> NDArray[np.float32]:
-		"""Normalize Embedding
-
-		Args:
-		    values (list[float] | None): Coordinates returned by Gemini.
-		    outputDimensions (int): Expected number of coordinates.
-
-		Returns:
-		    NDArray[np.float32]: A unit-length vector suitable for cosine retrieval.
-
-		Raises:
-		    ValueError: Coordinates are missing, have the wrong dimension, are not finite, or have zero norm.
-		"""
-		if values is None:
-			raise ValueError(f"Request was made to normalize falsy vector !")
-		if len(values) != outputDimensions:
-			raise ValueError(f"Request was made to normalize vector with {len(values)} coordinates, but expected {outputDimensions} coordinates !")
-
-		vector = np.asarray(values, dtype=np.float64)
-		if not np.isfinite(vector).all():
-			raise ValueError(f"Request was made to normalize vector with non-finite coordinates !")
-
-		norm = np.linalg.norm(vector)
-		if norm == 0:
-			raise ValueError(f"Request was made to normalize vector, but got a zero norm !")
-		if not np.isfinite(norm):
-			raise ValueError(f"Request was made to normalize vector, but got a non-finite norm !")
-
-		return (vector / norm).astype(np.float32)

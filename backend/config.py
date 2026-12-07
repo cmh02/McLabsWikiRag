@@ -7,7 +7,8 @@ Handles all configuration for the backend application.
 
 import yaml
 from pathlib import Path
-from pydantic import BaseModel, ConfigDict
+from typing import Any
+from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, PydanticBaseSettingsSource, YamlConfigSettingsSource
 
 class FrozenSection(BaseModel):
@@ -25,19 +26,42 @@ class MongoConfiguration(FrozenSection):
 	connection_string: str
 	database_name: str
 
+class EmbeddingsConfiguration(FrozenSection):
+	"""Gemini model settings for online embeddings."""
+
+	model_name: str
+	task_type: str
+	output_dimensions: int
+
 class RagConfiguration(FrozenSection):
 	"""RAG Configuration
 
 	Configuration for the Retrieval-Augmented Generation (RAG) system.
 	"""
-	embedding_model_name: str
-	embedding_model_task_type: str
-	embedding_model_output_dimensions: int
+	embeddings: EmbeddingsConfiguration
 	semantic_cache_confidence_threshold: float
 	retrieval_top_k: int
 	retrieval_confidence_threshold: float
 	generative_model_name: str
 	api_key: str
+
+	@model_validator(mode="before")
+	@classmethod
+	def _nestLegacyEmbeddings(cls, values: Any) -> Any:
+		"""Accept the embedding keys from existing YAML configurations."""
+		if not isinstance(values, dict):
+			return values
+
+		legacyKeys = {
+			"embedding_model_name": "model_name",
+			"embedding_model_task_type": "task_type",
+			"embedding_model_output_dimensions": "output_dimensions",
+		}
+		legacy = {new: values[old] for old, new in legacyKeys.items() if old in values}
+		embeddings = values.get("embeddings", {})
+		if legacy and isinstance(embeddings, dict):
+			return {**values, "embeddings": {**legacy, **embeddings}}
+		return values
 
 class ApplicationConfig(BaseSettings):
 	"""Application Configuration
