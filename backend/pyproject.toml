@@ -10,6 +10,7 @@ dependencies = [
     "numpy==2.3.3",
     "pydantic==2.11.9",
     "pydantic-settings>=2.0.0",
+    "pyyaml>=6.0.4",
     "slowapi==0.1.9",
     "uvicorn==0.38.0",
 ]
@@ -21,3 +22,8 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools]
 packages = ["src", "src.rag", "src.network", "src.routes", "src.routes.rag"]
 package-dir = { src = "." }
+
+[dependency-groups]
+dev = [
+    "types-pyyaml>=6.0.12.20261206",
+]
