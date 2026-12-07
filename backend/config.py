@@ -31,6 +31,11 @@ class RagConfiguration(FrozenSection):
 	Configuration for the Retrieval-Augmented Generation (RAG) system.
 	"""
 	embedding_model_name: str
+	embedding_model_task_type: str
+	embedding_model_output_dimensions: int
+	semantic_cache_confidence_threshold: float
+	retrieval_top_k: int
+	retrieval_confidence_threshold: float
 	generative_model_name: str
 	api_key: str
 
