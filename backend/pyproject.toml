@@ -3,6 +3,7 @@ name = "mclabs-backend"
 version = "0.1.0"
 requires-python = ">=3.11,<3.14"
 dependencies = [
+    "apsw>=3.51.0.0,<4",
     "faiss-cpu==1.12.0",
     "fastapi==0.124.0",
     "google-auth>=2.48.1",
@@ -12,6 +13,7 @@ dependencies = [
     "pydantic-settings>=2.0.0",
     "pyyaml>=6.0.4",
     "slowapi==0.1.9",
+    "sqlite-vec==0.1.6",
     "uvicorn==0.38.0",
 ]
 
@@ -20,7 +22,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["src", "src.rag", "src.network", "src.routes", "src.routes.rag"]
+packages = ["src", "src.rag", "src.routes"]
 package-dir = { src = "." }
 
 [dependency-groups]
