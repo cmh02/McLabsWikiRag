@@ -14,10 +14,12 @@ class MinecraftStatusRouter:
 	"""
 
 	def __init__(self) -> None:
+		
 		self.router = APIRouter(prefix="/mcstatus", tags=["mcstatus"])
 		self._registerRoutes()
 
 	def _registerRoutes(self) -> None:
+		
 		self.router.add_api_route(
 			"/server-status",
 			self.getServerStatus,

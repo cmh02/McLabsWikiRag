@@ -14,10 +14,12 @@ class RAGRouter:
 	"""
 
 	def __init__(self) -> None:
+		
 		self.router = APIRouter(prefix="/rag", tags=["rag"])
 		self._registerRoutes()
 
 	def _registerRoutes(self) -> None:
+
 		self.router.add_api_route(
 			"/provider-status",
 			self.providerStatus,

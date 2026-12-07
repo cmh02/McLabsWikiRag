@@ -14,6 +14,7 @@ class HealthRouter:
 	"""
 
 	def __init__(self) -> None:
+		
 		self.router = APIRouter(prefix="/health", tags=["health"])
 		self._registerRoutes()
 
