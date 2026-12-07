@@ -7,7 +7,32 @@ Handles all configuration for the backend application.
 
 import yaml
 from pathlib import Path
-from pydantic_settings import BaseSettings
+from pydantic import BaseModel, ConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict, PydanticBaseSettingsSource, YamlConfigSettingsSource
+
+class FrozenSection(BaseModel):
+	"""Frozen Configuration Section
+
+	Provides a reusable base class for read-only configuration sections.
+	"""
+	model_config = ConfigDict(frozen=True)
+
+class MongoConfiguration(FrozenSection):
+	"""MongoDB Configuration
+
+	Configuration for connecting to MongoDB.
+	"""
+	connection_string: str
+	database_name: str
+
+class RagConfiguration(FrozenSection):
+	"""RAG Configuration
+
+	Configuration for the Retrieval-Augmented Generation (RAG) system.
+	"""
+	embedding_model_name: str
+	generative_model_name: str
+	api_key: str
 
 class ApplicationConfig(BaseSettings):
 	"""Application Configuration
@@ -20,11 +45,56 @@ class ApplicationConfig(BaseSettings):
 	Attributes:
 		GEMINI_API_KEY (str): API key for Gemini API. Injected by Infisical.
 	"""
-	
-	# Injected at runtime by Infisical
-	GEMINI_API_KEY: str
+	model_config = SettingsConfigDict(
+
+		# Specifies the config file location
+		yaml_file="config.yml",
+
+		# Delimiter for nesting so infiscal can inject nested values
+		env_nested_delimiter="__",
+
+		# Prevent partial updates from overwriting entire nested models
+		nested_model_default_partial_update=True,
+	)
+
+	mongo: MongoConfiguration
+	rag: RagConfiguration
 
 	@classmethod
 	def load(cls, path: Path = Path("config.yml")) -> "ApplicationConfig":
+		"""Load Configuration from File
+
+		Loads the application configuration from a YAML file.
+
+		Args:
+			path (Path): Path to the YAML configuration file. Defaults to "config.yml".
+		"""
 		static_data = yaml.safe_load(path.read_text()) if path.exists() else {}
 		return cls(**static_data)
+
+	@classmethod
+	def settings_customise_sources(
+		cls,
+		settings_cls: type[BaseSettings],
+		init_settings: PydanticBaseSettingsSource,
+		env_settings: PydanticBaseSettingsSource,
+		dotenv_settings: PydanticBaseSettingsSource,
+		file_secret_settings: PydanticBaseSettingsSource,
+	) -> tuple[PydanticBaseSettingsSource, ...]:
+		"""Customize Setting Source Priority
+
+		Customizes the order of configuration sources for the application.
+
+		Order:
+			1. Env file can override everything for local development
+			2. Infiscal injects secrets over any config values
+			3. Static config.yml values
+		
+		Returns:
+			A tuple of setting sources in the desired order of priority.
+		"""
+		return (
+			init_settings,
+			env_settings,
+			YamlConfigSettingsSource(settings_cls),
+		)
