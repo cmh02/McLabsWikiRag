@@ -6,8 +6,10 @@ WORKDIR /app
 
 COPY --from=ghcr.io/astral-sh/uv:0.9.18 /uv /usr/local/bin/uv
 
-COPY src/pyproject.toml src/uv.lock src/__init__.py src/api.py src/start.sh src/
-COPY src/rag/ src/rag/
+COPY backend/pyproject.toml backend/uv.lock backend/__init__.py backend/api.py backend/start.sh src/
+COPY backend/rag/ src/rag/
+COPY backend/network/ src/network/
+COPY backend/routes/ src/routes/
 RUN uv sync --project src --locked --no-dev
 COPY data/embeddings/ data/embeddings/
 

@@ -1,6 +1,6 @@
 # MCLabs Wiki RAG
 
-The backend exposes one HTTP endpoint, `GET /`, which returns `{"status":"ok"}`.
+The backend exposes one HTTP endpoint, `GET /api/health_check`, which returns `{"status":"ok"}`.
 The Google Gemini and FAISS RAG pipeline is available to backend Python code.
 The standalone Discord bot responds to `/ping`.
 
@@ -11,7 +11,7 @@ environment. Run each command from its component directory:
 
 | Component | Command | Configuration |
 |---|---|---|
-| [Backend](src/) | `sh start.sh` | No credentials needed for the health endpoint. |
+| [Backend](backend/) | `sh start.sh` | No credentials needed for the health endpoint. |
 | [Discord bot](discordbot/README.md) | `uv run bot.py` | Set `DISCORD_BOT_TOKEN`. |
 | [Offline index builder](offline/README.md) | `uv run mclabs-index --help` | Set Gemini credentials and choose what to index. |
 
@@ -20,15 +20,28 @@ environment. Run each command from its component directory:
 The server listens on port 3000 by default. Set `PORT` or `RAILWAY_API_PORT`
 to override it.
 
-When running from `src/`, set `RAILWAY_DATA_DIRECTORY=../data` to use the
-repository's existing embeddings. Alternatively, run `sh src/start.sh` from
+When running from `backend/`, set `RAILWAY_DATA_DIRECTORY=../data` to use the
+repository's existing embeddings. Alternatively, run `sh backend/start.sh` from
 the repository root to keep the original default data location.
 
-RAG loads at startup when `GOOGLE_GEMINI_API_KEY` is set and `CONFIG_AI` is
-enabled. See the [RAG documentation](src/rag/RAG.md) for configuration, index
-preparation, and retrieval behavior.
+RAG is not initialized by the API. See the [RAG documentation](backend/rag/RAG.md)
+for pipeline configuration, index preparation, and retrieval behavior.
+
+Routes are grouped under `/api`. The public `/api/health_check` route is rate
+limited but requires no credentials. The `/api/rag` and
+`/api/rag/server_status` routers are scaffolds with no endpoints yet. New RAG
+routes inherit authentication: set `API_TOKEN` on the server and send its
+raw value in the `Authorization` header (no `Bearer` prefix). Declare leaf
+routes before their router is included by its parent.
+
+The default limit is 60 requests per minute per endpoint and client IP, with
+HTTP 429 and `Retry-After` when exceeded. To override it, place
+`@limiter.limit("10/minute")` below the route decorator and accept `request: Request`
+and `response: Response` in the handler (or return a `Response` directly).
+Counters are in memory and are not shared across workers or replicas. Behind a
+proxy, configure Uvicorn to trust forwarded addresses only from known proxies.
 
 Build the backend container from the repository root with
-`docker build -f src/backend.DockerFile -t mclabs-backend .`.
+`docker build -f backend/backend.DockerFile -t mclabs-backend .`.
 
 See the [Discord bot README](discordbot/README.md) for bot startup instructions.
