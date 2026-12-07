@@ -3,6 +3,9 @@ MC-Labs Backend - Routes - Master Router
 Author: @cmh02
 
 Provides a centralized router for all defined routes.
+All individual routes should provide a router object in a file for the module alongside
+this file. The router should then be imported and registered here to be provided to
+the API. All routers 
 """
 
 # Dependencies
