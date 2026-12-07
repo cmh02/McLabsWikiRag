@@ -5,15 +5,27 @@ Author: @cmh02
 Provides a router for all routes concerning backend health checks.
 """
 
-# Router definition
-from fastapi import APIRouter
-router = APIRouter(prefix="/health")
+from fastapi import APIRouter, Request
 
-@router.get("/check")
-async def healthCheck():
-    """Report whether the API is responding, without probing dependencies.
+class HealthRouter:
+	"""Router exposing liveness endpoints for the backend service."""
 
-    Returns:
-        A status payload with the value "ok".
-    """
-    return {"status": "ok"}
+	def __init__(self) -> None:
+		self.router = APIRouter(prefix="/health", tags=["health"])
+		self._registerRoutes()
+
+	def _registerRoutes(self) -> None:
+
+		self.router.add_api_route(
+			"/check",
+			self.healthCheck,
+			methods=["GET"],
+		)
+
+	async def healthCheck(self, request: Request) -> dict[str, str]:
+		"""Report whether the API is responding, without probing dependencies.
+
+		Returns:
+			A status payload with the value "ok".
+		"""
+		return {"status": "ok"}
