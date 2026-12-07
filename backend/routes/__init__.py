@@ -21,7 +21,7 @@ from fastapi.security import APIKeyHeader
 # Individual Routes
 from .health import HealthRouter
 from .rag import RAGRouter
-from .mcstatus import McStatusRouter
+from .mcstatus import MinecraftStatusRouter
 
 class MasterRouter:
 	"""Master Router
@@ -42,7 +42,7 @@ class MasterRouter:
 		)
 		self.router.include_router(HealthRouter().router)
 		self.router.include_router(RAGRouter().router)
-		self.router.include_router(McStatusRouter().router)
+		self.router.include_router(MinecraftStatusRouter().router)
 
 	async def requireApiKey(
 		api_key: Annotated[str | None, Depends(APIKeyHeader(name="Authorization", auto_error=False))],

@@ -7,8 +7,11 @@ Provides a router for all routes concerning minecraft server status.
 
 from fastapi import APIRouter, Request
 
-class McStatusRouter:
-	"""All endpoints for minecraft server status."""
+class MinecraftStatusRouter:
+	"""Minecraft Service Router
+	
+	All endpoints for minecraft server status and information.
+	"""
 
 	def __init__(self) -> None:
 		self.router = APIRouter(prefix="/mcstatus", tags=["mcstatus"])

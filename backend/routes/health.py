@@ -8,7 +8,10 @@ Provides a router for all routes concerning backend health checks.
 from fastapi import APIRouter, Request
 
 class HealthRouter:
-	"""Router exposing liveness endpoints for the backend service."""
+	"""Backend Health Router
+	
+	Router exposing liveness endpoints for the backend service.
+	"""
 
 	def __init__(self) -> None:
 		self.router = APIRouter(prefix="/health", tags=["health"])
