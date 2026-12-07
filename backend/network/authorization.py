@@ -1,7 +1,6 @@
 import os
-from secrets import compare_digest
 from typing import Annotated
-
+from secrets import compare_digest
 from fastapi import Depends, HTTPException
 from fastapi.security import APIKeyHeader
 
