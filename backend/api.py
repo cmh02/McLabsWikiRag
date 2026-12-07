@@ -24,7 +24,7 @@ import yaml
 from pathlib import Path
 
 # Internal Modules
-from .routes import router
+from backend.routes import MasterRouter
 
 
 class ApplicationConfig(BaseSettings):
@@ -79,7 +79,7 @@ class Backend:
 		self.app.exception_handler(RateLimitExceeded)(_rate_limit_exceeded_handler)
 
 		# Setup router for all routes
-		self.app.include_router(router)
+		self.app.include_router(MasterRouter().router)
 
 	@asynccontextmanager
 	async def lifespan(self, app: FastAPI):
