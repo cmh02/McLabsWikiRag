@@ -38,7 +38,7 @@ class GenerationConfiguration(FrozenSection):
 
 	model_name: str = "gemini-3.5-flash-lite"
 	temperature: float | None = Field(default=None, ge=0, le=2)
-	max_output_tokens: int | None = Field(default=None, gt=0)
+	max_output_tokens: int | None = Field(default=1024, gt=0)
 
 class RagConfiguration(FrozenSection):
 	"""RAG Configuration
