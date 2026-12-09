@@ -8,7 +8,7 @@ Handles all configuration for the backend application.
 import yaml
 from pathlib import Path
 from typing import Any
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, PydanticBaseSettingsSource, YamlConfigSettingsSource
 
 class FrozenSection(BaseModel):
@@ -33,26 +33,39 @@ class EmbeddingsConfiguration(FrozenSection):
 	task_type: str
 	output_dimensions: int
 
+class GenerationConfiguration(FrozenSection):
+	"""Gemini model settings for answer generation."""
+
+	model_name: str = "gemini-3.5-flash-lite"
+	temperature: float | None = Field(default=None, ge=0, le=2)
+	max_output_tokens: int | None = Field(default=None, gt=0)
+
 class RagConfiguration(FrozenSection):
 	"""RAG Configuration
 
 	Configuration for the Retrieval-Augmented Generation (RAG) system.
 	"""
-	# The embedding task type here is used for semantic-cache lookups.
-	embeddings: EmbeddingsConfiguration
+	embeddings_cache: EmbeddingsConfiguration
+	embeddings_corpus: EmbeddingsConfiguration
 	semantic_cache_database_path: Path = Path("cache.db")
 	semantic_cache_confidence_threshold: float
 	corpus_database_path: Path = Path("corpus.db")
-	corpus_embedding_task_type: str = "RETRIEVAL_QUERY"
 	retrieval_top_k: int
 	retrieval_confidence_threshold: float
-	generative_model_name: str
+	generation: GenerationConfiguration = Field(default_factory=GenerationConfiguration)
 	api_key: str
 
 	@model_validator(mode="before")
 	@classmethod
-	def _nestLegacyEmbeddings(cls, values: Any) -> Any:
-		"""Accept the embedding keys from existing YAML configurations."""
+	def _nestLegacyModelSettings(cls, values: Any) -> Any:
+		"""Nest Legacy Model Settings
+
+		Args:
+		    values (Any): Raw RAG configuration before validation.
+
+		Returns:
+		    Any: Configuration with legacy model settings mapped to nested sections.
+		"""
 		if not isinstance(values, dict):
 			return values
 
@@ -62,10 +75,19 @@ class RagConfiguration(FrozenSection):
 			"embedding_model_output_dimensions": "output_dimensions",
 		}
 		legacy = {new: values[old] for old, new in legacyKeys.items() if old in values}
-		embeddings = values.get("embeddings", {})
-		if legacy and isinstance(embeddings, dict):
-			return {**values, "embeddings": {**legacy, **embeddings}}
-		return values
+		settings = dict(values)
+		oldEmbeddings = values.get("embeddings", {})
+		if isinstance(oldEmbeddings, EmbeddingsConfiguration):
+			oldEmbeddings = oldEmbeddings.model_dump()
+		if isinstance(oldEmbeddings, dict) and (legacy or oldEmbeddings):
+			cache = {**legacy, **oldEmbeddings}
+			settings.setdefault("embeddings_cache", cache)
+			settings.setdefault("embeddings_corpus", {
+				**cache, "task_type": values.get("corpus_embedding_task_type", "RETRIEVAL_QUERY"),
+			})
+		if "generative_model_name" in values:
+			settings.setdefault("generation", {"model_name": values["generative_model_name"]})
+		return settings
 
 class ApplicationConfig(BaseSettings):
 	"""Application Configuration
