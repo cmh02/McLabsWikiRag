@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 # Configuration scoped to RAG pipeline
 from backend.config import RagConfiguration
 from backend.rag.cache import SemanticCache
+from backend.rag.corpus import WikiCorpus
 from backend.rag.embeddings import EmbeddingsManager
 
 # Pipeline dependencies
@@ -91,9 +92,18 @@ class RagPipeline:
 				source=PipelineAnswerSource.SEMANTIC_CACHE
 			)
 
-		# Get top k chunks using the vector
+		# Skip the retrieval embedding when there is no corpus to look up.
+		if config.retrieval_top_k == 0 or not config.corpus_database_path.exists():
+			return
 
-		# Check if highest chunk is above threshold
+		# Reuse the cache query vector when both lookups use the same embedding task.
+		if config.embeddings.task_type != config.corpus_embedding_task_type:
+			retrievalConfig = config.embeddings.model_copy(update={"task_type": config.corpus_embedding_task_type})
+			with Client(api_key=config.api_key) as client:
+				vector = EmbeddingsManager.getVector(client, query, retrievalConfig)
+		chunks = WikiCorpus.search(vector, config.corpus_database_path, config.retrieval_top_k)
+		if not chunks or chunks[0][0] < config.retrieval_confidence_threshold:
+			return
 
 		# Build prompt for gen model
 
