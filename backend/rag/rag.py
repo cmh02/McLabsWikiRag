@@ -17,6 +17,7 @@ from backend.rag.embeddings import EmbeddingsManager
 from backend.rag.generative import GenerativeManager, GenerativeStatus
 
 # Pipeline dependencies
+import asyncio
 import json
 import time
 from enum import Enum
@@ -88,11 +89,11 @@ class RagPipeline:
 		if not config.api_key:
 			raise ValueError("The provided configuration must include a valid API key !")
 		with Client(api_key=config.api_key) as client:
-			vector = EmbeddingsManager.getVector(client, query, config.embeddings_cache)
+			cacheVector = EmbeddingsManager.getVector(client, query, config.embeddings_cache)
 
 		# Check semantic cache for pre-defined answers to avoid gen model calls if high confidence
 		cacheConfidence, cacheQuestion, cacheAnswer = SemanticCache.checkSemanticCache(
-			vector, config.semantic_cache_database_path
+			cacheVector, config.semantic_cache_database_path
 		)
 		if cacheAnswer and cacheConfidence >= config.semantic_cache_confidence_threshold:
 			logger.info(f"Found matching question in semantic cache with confidence `{cacheConfidence}` for query `{query}` ! Matched question: `{cacheQuestion}` | Matched answer: `{cacheAnswer}` !")
@@ -109,10 +110,11 @@ class RagPipeline:
 			return
 
 		# Reuse the cache vector only when the complete embedding settings match
+		corpusVector = cacheVector
 		if config.embeddings_cache != config.embeddings_corpus:
 			with Client(api_key=config.api_key) as client:
-				vector = EmbeddingsManager.getVector(client, query, config.embeddings_corpus)
-		chunks = WikiCorpus.search(vector, config.corpus_database_path, config.retrieval_top_k)
+				corpusVector = EmbeddingsManager.getVector(client, query, config.embeddings_corpus)
+		chunks = WikiCorpus.search(corpusVector, config.corpus_database_path, config.retrieval_top_k)
 		
 		# Early return if we couldn't get any context with enough confidence
 		if not chunks or chunks[0][0] < config.retrieval_confidence_threshold:
@@ -134,6 +136,18 @@ class RagPipeline:
 				client, prompt, config.generation, systemInstruction=systemInstruction,
 			)
 
+		# Update cache for the new unverified answer, off event loop to prevent blocking
+		if response.status == "ANSWERED" and response.answer.strip():
+			cacheWrite = asyncio.get_running_loop().run_in_executor(
+				None,
+				SemanticCache.updateSemanticCache,
+				query,
+				response.answer,
+				cacheVector,
+				config.semantic_cache_database_path,
+			)
+			cacheWrite.add_done_callback(RagPipeline._logCacheWriteFailure)
+
 		# Return result
 		return PipelineResult(
 			confidence=chunks[0][0] if response.status == "ANSWERED" else 0.0,
@@ -143,3 +157,13 @@ class RagPipeline:
 			source=PipelineAnswerSource.GEN_MODEL,
 			status=response.status,
 		)
+
+	@staticmethod
+	def _logCacheWriteFailure(cacheWrite: asyncio.Future[None]) -> None:
+		"""Log Background Cache Errors
+
+		Args:
+		    cacheWrite (asyncio.Future[None]): Completed or cancelled cache write.
+		"""
+		if not cacheWrite.cancelled() and (error := cacheWrite.exception()) is not None:
+			logger.error("Failed to update the semantic cache in the background", exc_info=error)
