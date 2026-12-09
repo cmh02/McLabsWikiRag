@@ -39,8 +39,9 @@ class RagConfiguration(FrozenSection):
 	Configuration for the Retrieval-Augmented Generation (RAG) system.
 	"""
 	embeddings: EmbeddingsConfiguration
-	semantic_cache_database_path: Path = Path("semantic_cache.db")
+	semantic_cache_database_path: Path = Path("cache.db")
 	semantic_cache_confidence_threshold: float
+	corpus_database_path: Path = Path("corpus.db")
 	retrieval_top_k: int
 	retrieval_confidence_threshold: float
 	generative_model_name: str

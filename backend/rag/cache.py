@@ -19,9 +19,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 # Database support
-import apsw
 import sqlite3
-import sqlite_vec
+
+from backend.rag._vector_search import openVectorDatabase
 
 
 class SemanticCacheVerificationStatus(IntEnum):
@@ -60,15 +60,7 @@ class SemanticCache:
 		if not path.exists():
 			return 0.0, "", ""
 
-		# APSW supports extension loading even when stdlib SQLite was built without it.
-		with closing(apsw.Connection(str(path), flags=apsw.SQLITE_OPEN_READONLY)) as database:
-			database.set_busy_timeout(5000)
-			database.enable_load_extension(True)
-			try:
-				database.load_extension(sqlite_vec.loadable_path())
-			finally:
-				database.enable_load_extension(False)
-
+		with openVectorDatabase(path) as database:
 			match = database.execute(
 				"""
 				SELECT vec_distance_cosine(q.embedding, ?) AS distance, q.text, a.text
