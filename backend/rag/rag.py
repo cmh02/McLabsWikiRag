@@ -58,6 +58,11 @@ class RagPipeline:
 		"""Run RAG Pipeline
 
 		Runs the RAG pipeline using the provided query and configuration.
+		Includes a check on the semantic cache for pre-defined / pre-answered
+		questions to avoid unecessary generative calls. 
+		
+		All semantic search abilities (cache + corpus) use sql-vec to do
+		vector search on normalized embeddings stored in sqlite databases.
 
 		Args:
 			query (str): The query to process through the RAG pipeline.
