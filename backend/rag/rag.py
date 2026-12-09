@@ -98,15 +98,17 @@ class RagPipeline:
 				source=PipelineAnswerSource.SEMANTIC_CACHE
 			)
 
-		# Skip the retrieval embedding when there is no corpus to look up.
+		# Skip the retrieval embedding when there is no corpus to look up
 		if config.retrieval_top_k == 0 or not config.corpus_database_path.exists():
 			return
 
-		# Reuse the cache vector only when the complete embedding settings match.
+		# Reuse the cache vector only when the complete embedding settings match
 		if config.embeddings_cache != config.embeddings_corpus:
 			with Client(api_key=config.api_key) as client:
 				vector = EmbeddingsManager.getVector(client, query, config.embeddings_corpus)
 		chunks = WikiCorpus.search(vector, config.corpus_database_path, config.retrieval_top_k)
+		
+		# Early return if we couldn't get any context with enough confidence
 		if not chunks or chunks[0][0] < config.retrieval_confidence_threshold:
 			return
 
