@@ -7,8 +7,7 @@ Handles all configuration for the backend application.
 
 import yaml
 from pathlib import Path
-from typing import Any
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict, PydanticBaseSettingsSource, YamlConfigSettingsSource
 
 class FrozenSection(BaseModel):
@@ -55,39 +54,6 @@ class RagConfiguration(FrozenSection):
 	generation: GenerationConfiguration = Field(default_factory=GenerationConfiguration)
 	api_key: SecretStr
 
-	@model_validator(mode="before")
-	@classmethod
-	def _nestLegacyModelSettings(cls, values: Any) -> Any:
-		"""Nest Legacy Model Settings
-
-		Args:
-		    values (Any): Raw RAG configuration before validation.
-
-		Returns:
-		    Any: Configuration with legacy model settings mapped to nested sections.
-		"""
-		if not isinstance(values, dict):
-			return values
-
-		legacyKeys = {
-			"embedding_model_name": "model_name",
-			"embedding_model_task_type": "task_type",
-			"embedding_model_output_dimensions": "output_dimensions",
-		}
-		legacy = {new: values[old] for old, new in legacyKeys.items() if old in values}
-		settings = dict(values)
-		oldEmbeddings = values.get("embeddings", {})
-		if isinstance(oldEmbeddings, EmbeddingsConfiguration):
-			oldEmbeddings = oldEmbeddings.model_dump()
-		if isinstance(oldEmbeddings, dict) and (legacy or oldEmbeddings):
-			cache = {**legacy, **oldEmbeddings}
-			settings.setdefault("embeddings_cache", cache)
-			settings.setdefault("embeddings_corpus", {
-				**cache, "task_type": values.get("corpus_embedding_task_type", "RETRIEVAL_QUERY"),
-			})
-		if "generative_model_name" in values:
-			settings.setdefault("generation", {"model_name": values["generative_model_name"]})
-		return settings
 
 class ApplicationConfig(BaseSettings):
 	"""Application Configuration
