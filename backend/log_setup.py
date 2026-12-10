@@ -14,7 +14,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
-from pydantic import SecretStr
+from .config import DiscordWebhookConfig, LoggingConfig
 
 logger = logging.getLogger(__name__)
 
@@ -22,9 +22,10 @@ logger = logging.getLogger(__name__)
 class _DiscordLogHandler(logging.Handler):
 	"""Queue application records for an async webhook worker."""
 
-	def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
-		super().__init__()
+	def __init__(self, loop: asyncio.AbstractEventLoop, config: DiscordWebhookConfig) -> None:
+		super().__init__(config.level)
 		self.loop = loop
+		self.events = frozenset(config.events)
 		self.pending: Queue[logging.LogRecord] = Queue(maxsize=256)
 		self.ready = asyncio.Event()
 		self.stopping = False
@@ -37,6 +38,8 @@ class _DiscordLogHandler(logging.Handler):
 		    record (logging.LogRecord): Application event to forward.
 		"""
 		if self.stopping or getattr(record, "local_only", False):
+			return
+		if self.events and getattr(record, "event", None) not in self.events:
 			return
 		try:
 			self.pending.put_nowait(record)
@@ -87,11 +90,11 @@ class _DiscordLogHandler(logging.Handler):
 
 
 @asynccontextmanager
-async def backendLogging(webhookUrl: SecretStr | None) -> AsyncGenerator[None, None]:
+async def backendLogging(config: LoggingConfig) -> AsyncGenerator[None, None]:
 	"""Configure Backend Logging
 
 	Args:
-	    webhookUrl (SecretStr | None): Optional Discord webhook URL.
+	    config (LoggingConfig): Console and optional Discord destination settings.
 
 	Yields:
 	    None: Control while console and optional Discord logging are active.
@@ -101,19 +104,22 @@ async def backendLogging(webhookUrl: SecretStr | None) -> AsyncGenerator[None, N
 	formatter = logging.Formatter("%(levelname)s %(name)s: %(message)s")
 	console = logging.StreamHandler(sys.stdout)
 	console.setFormatter(formatter)
+	console.setLevel(config.console_level)
 	applicationLogger.addHandler(console)
-	applicationLogger.setLevel(logging.INFO)
+	applicationLogger.setLevel(console.level)
 	applicationLogger.propagate = False
 	try:
+		webhookUrl = config.discord.url
 		url = webhookUrl.get_secret_value().strip() if webhookUrl else ""
 		if not url:
 			yield
 			return
 
 		async with httpx.AsyncClient(timeout=3.0) as client:
-			handler = _DiscordLogHandler(asyncio.get_running_loop())
+			handler = _DiscordLogHandler(asyncio.get_running_loop(), config.discord)
 			handler.setFormatter(formatter)
 			applicationLogger.addHandler(handler)
+			applicationLogger.setLevel(min(console.level, handler.level))
 			worker = asyncio.create_task(handler.deliver(client, url))
 			try:
 				yield

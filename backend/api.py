@@ -70,7 +70,7 @@ class Backend:
 		Yields:
 		    None: Control while the application is serving requests.
 		"""
-		async with backendLogging(self.config.discord_log_webhook_url):
+		async with backendLogging(self.config.logging):
 			logger.info("Backend online", extra={"event": "backend.online"})
 			try:
 				yield

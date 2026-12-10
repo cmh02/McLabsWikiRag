@@ -7,6 +7,7 @@ Handles all configuration for the backend application.
 
 import yaml
 from pathlib import Path
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict, PydanticBaseSettingsSource, YamlConfigSettingsSource
 
@@ -55,6 +56,25 @@ class RagConfiguration(FrozenSection):
 	api_key: SecretStr
 
 
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+
+
+class DiscordWebhookConfig(FrozenSection):
+	"""Settings for one Discord log destination."""
+
+	url: SecretStr | None = None
+	level: LogLevel = "INFO"
+	# Empty listens to all events, including records without an event tag.
+	events: tuple[str, ...] = ()
+
+
+class LoggingConfig(FrozenSection):
+	"""Independent console and Discord logging settings."""
+
+	console_level: LogLevel = "INFO"
+	discord: DiscordWebhookConfig = Field(default_factory=DiscordWebhookConfig)
+
+
 class ApplicationConfig(BaseSettings):
 	"""Application Configuration
 
@@ -80,7 +100,7 @@ class ApplicationConfig(BaseSettings):
 
 	mongo: MongoConfiguration
 	rag: RagConfiguration
-	discord_log_webhook_url: SecretStr | None = None
+	logging: LoggingConfig = Field(default_factory=LoggingConfig)
 
 	@classmethod
 	def load(cls, path: Path = Path("config.yml")) -> "ApplicationConfig":
