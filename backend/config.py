@@ -53,7 +53,7 @@ class RagConfiguration(FrozenSection):
 	retrieval_top_k: int
 	retrieval_confidence_threshold: float
 	generation: GenerationConfiguration = Field(default_factory=GenerationConfiguration)
-	api_key: str
+	api_key: SecretStr
 
 	@model_validator(mode="before")
 	@classmethod

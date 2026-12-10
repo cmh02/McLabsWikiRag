@@ -86,9 +86,10 @@ class RagPipeline:
 		if not query:
 			raise ValueError("The provided query cannot be empty !.")
 
-		if not config.api_key:
+		apiKey = config.api_key.get_secret_value()
+		if not apiKey:
 			raise ValueError("The provided configuration must include a valid API key !")
-		with Client(api_key=config.api_key) as client:
+		with Client(api_key=apiKey) as client:
 			cacheVector = EmbeddingsManager.getVector(client, query, config.embeddings_cache)
 
 		# Check semantic cache for pre-defined answers to avoid gen model calls if high confidence
@@ -112,7 +113,7 @@ class RagPipeline:
 		# Reuse the cache vector only when the complete embedding settings match
 		corpusVector = cacheVector
 		if config.embeddings_cache != config.embeddings_corpus:
-			with Client(api_key=config.api_key) as client:
+			with Client(api_key=apiKey) as client:
 				corpusVector = EmbeddingsManager.getVector(client, query, config.embeddings_corpus)
 		chunks = WikiCorpus.search(corpusVector, config.corpus_database_path, config.retrieval_top_k)
 		
@@ -131,7 +132,7 @@ class RagPipeline:
 		prompt = json.dumps(
 			{"question": query, "wiki_excerpts": [text for _, text in chunks]}, ensure_ascii=False,
 		)
-		with Client(api_key=config.api_key) as client:
+		with Client(api_key=apiKey) as client:
 			response = GenerativeManager.prompt(
 				client, prompt, config.generation, systemInstruction=systemInstruction,
 			)
