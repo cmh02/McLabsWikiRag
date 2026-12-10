@@ -136,6 +136,9 @@ class RagPipeline:
 				client, prompt, config.generation, systemInstruction=systemInstruction,
 			)
 
+		logger.info("Generated wiki response (%s) for %r: %s", response.status, query,
+			response.answer or "Unsure", extra={"event": "rag.answer"})
+
 		# Update cache for the new unverified answer, off event loop to prevent blocking
 		if response.status == "ANSWERED" and response.answer.strip():
 			cacheWrite = asyncio.get_running_loop().run_in_executor(

@@ -44,4 +44,10 @@ proxy, configure Uvicorn to trust forwarded addresses only from known proxies.
 Build the backend container from the repository root with
 `docker build -f backend/backend.DockerFile -t mclabs-backend .`.
 
+Set the Railway service variable `DISCORD_LOG_WEBHOOK_URL` to mirror backend
+application logs (including RAG questions and answers) to one Discord channel.
+Use a channel restricted to the people who should see those messages. If unset,
+backend logs stay in Railway. Delivery is best-effort; online and graceful
+shutdown messages use the same queue, and abrupt stops cannot send an offline notice.
+
 See the [Discord bot README](discordbot/README.md) for bot startup instructions.

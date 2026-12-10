@@ -15,11 +15,15 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 
 # Application Support
 from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator
+import logging
 
 # Internal Modules
 from .config import ApplicationConfig
-from backend.routes import MasterRouter
+from .log_setup import backendLogging
+from .routes import MasterRouter
 
+logger = logging.getLogger(__name__)
 
 
 class Backend:
@@ -57,10 +61,27 @@ class Backend:
 		self.app.include_router(MasterRouter().router)
 
 	@asynccontextmanager
-	async def lifespan(self, app: FastAPI):
+	async def lifespan(self, app: FastAPI) -> AsyncGenerator[None, None]:
+		"""Run Application Lifespan
 
-		# Initialize DB / RAG engine on self and app.state
-		yield
-		# Teardown
+		Args:
+		    app (FastAPI): Application whose lifespan is running.
 
-	
+		Yields:
+		    None: Control while the application is serving requests.
+		"""
+		async with backendLogging(self.config.discord_log_webhook_url):
+			logger.info("Backend online", extra={"event": "backend.online"})
+			try:
+				yield
+			finally:
+				logger.info("Backend offline", extra={"event": "backend.offline"})
+
+
+def createApp() -> FastAPI:
+	"""Create Backend Application
+
+	Returns:
+	    FastAPI: The configured application for Uvicorn to serve.
+	"""
+	return Backend(ApplicationConfig.load()).app

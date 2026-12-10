@@ -8,7 +8,7 @@ Handles all configuration for the backend application.
 import yaml
 from pathlib import Path
 from typing import Any
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, PydanticBaseSettingsSource, YamlConfigSettingsSource
 
 class FrozenSection(BaseModel):
@@ -114,6 +114,7 @@ class ApplicationConfig(BaseSettings):
 
 	mongo: MongoConfiguration
 	rag: RagConfiguration
+	discord_log_webhook_url: SecretStr | None = None
 
 	@classmethod
 	def load(cls, path: Path = Path("config.yml")) -> "ApplicationConfig":
