@@ -13,7 +13,7 @@ from typing import Literal
 from google.genai import Client, types
 from pydantic import BaseModel, Field, ValidationError
 
-from backend.config import GenerationConfiguration
+from ..config import GenerationConfiguration
 
 
 GenerativeStatus = Literal["ANSWERED", "UNSURE"]

@@ -10,11 +10,11 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Configuration scoped to RAG pipeline
-from backend.config import RagConfiguration
-from backend.rag.cache import SemanticCache
-from backend.rag.corpus import WikiCorpus
-from backend.rag.embeddings import EmbeddingsManager
-from backend.rag.generative import GenerativeManager, GenerativeStatus
+from ..config import RagConfiguration
+from .cache import SemanticCache
+from .corpus import WikiCorpus
+from .embeddings import EmbeddingsManager
+from .generative import GenerativeManager, GenerativeStatus
 
 # Pipeline dependencies
 import asyncio

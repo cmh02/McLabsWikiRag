@@ -21,7 +21,7 @@ from numpy.typing import NDArray
 # Database support
 import sqlite3
 
-from backend.rag._vector_search import openVectorDatabase
+from ._vector_search import openVectorDatabase
 
 
 class SemanticCacheVerificationStatus(IntEnum):

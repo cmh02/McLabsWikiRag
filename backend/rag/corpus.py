@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from backend.rag._vector_search import openVectorDatabase
+from ._vector_search import openVectorDatabase
 
 
 class WikiCorpus:

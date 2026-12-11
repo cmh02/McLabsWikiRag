@@ -15,7 +15,7 @@ from numpy.typing import NDArray
 from google.genai import Client, types
 
 # Internal modules
-from backend.config import EmbeddingsConfiguration
+from ..config import EmbeddingsConfiguration
 
 
 class EmbeddingsManager:

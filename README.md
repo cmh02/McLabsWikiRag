@@ -11,7 +11,7 @@ environment. Run each command from its component directory:
 
 | Component | Command | Configuration |
 |---|---|---|
-| [Backend](backend/) | `sh start.sh` | Inject secrets with Infisical or run `uv` directly for local development. |
+| [Backend](backend/) | Docker/`start.sh` | Inject secrets with Infisical. |
 | [Discord bot](discordbot/README.md) | `uv run bot.py` | Set `DISCORD_BOT_TOKEN`. |
 | [Offline index builder](offline/README.md) | `uv run mclabs-index --help` | Set Gemini credentials and choose what to index. |
 
@@ -49,11 +49,11 @@ Build the backend container from the repository root with
 
 The container starts through the Infisical CLI. Set `INFISICAL_PROJECT_ID` and
 `INFISICAL_ENVIRONMENT` (and optionally `INFISICAL_PATH`) in Railway. Authenticate
-with either a short-lived `INFISICAL_TOKEN`, or Universal Auth credentials
-`INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET`. Store `API_TOKEN`, the
-Gemini key, and the remaining application settings in the selected Infisical
-project/environment. Infisical injects them into the application process at
-startup; they are not copied into the image.
+with the Universal Auth credentials `INFISICAL_CLIENT_ID` and
+`INFISICAL_CLIENT_SECRET`. Store `API_TOKEN`, the Gemini key, and the remaining
+application settings in the selected Infisical project/environment. Infisical
+injects them into the application process at startup; they are not copied into
+the image.
 
 Set the Railway service variable `LOGGING__DISCORD__URL` (replacing
 `DISCORD_LOG_WEBHOOK_URL`) to mirror backend application logs to one Discord channel.
