@@ -19,6 +19,7 @@ from collections.abc import AsyncGenerator
 import logging
 
 # Internal Modules
+from .auth import ApiKeyMiddleware, loadApiTokenDigest
 from .config import ApplicationConfig
 from .log_setup import backendLogging
 from .routes import MasterRouter
@@ -32,13 +33,14 @@ class Backend:
 	Maintains the API and all associated routes, middleware, and configuration.
 	"""
 
-	def __init__(self, config: ApplicationConfig):
+	def __init__(self, config: ApplicationConfig, *, token_digest: bytes):
 		"""Initialize Backend
 
 		Launches the FastAPI application using provided configuration.
 
 		Args:
 			config (ApplicationConfig): ApplicationConfig object containing all configuration for the application.
+			token_digest (bytes): Digest of the environment-provided API token. Must be passed as keyword argument.
 		"""
 
 		# Store config for reusability throughout lifetime
@@ -56,6 +58,9 @@ class Backend:
 			headers_enabled=True,
 		)
 		self.app.exception_handler(RateLimitExceeded)(_rate_limit_exceeded_handler)
+
+		# Starlette runs the last registered middleware first.
+		self.app.add_middleware(ApiKeyMiddleware, token_digest=token_digest)
 
 		# Setup router for all routes
 		self.app.include_router(MasterRouter().router)
@@ -84,4 +89,5 @@ def createApp() -> FastAPI:
 	Returns:
 	    FastAPI: The configured application for Uvicorn to serve.
 	"""
-	return Backend(ApplicationConfig.load()).app
+	token_digest = loadApiTokenDigest()
+	return Backend(ApplicationConfig.load(), token_digest=token_digest).app

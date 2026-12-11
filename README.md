@@ -1,6 +1,6 @@
 # MCLabs Wiki RAG
 
-The backend exposes one HTTP endpoint, `GET /api/health_check`, which returns `{"status":"ok"}`.
+The backend's authenticated health endpoint, `GET /api/health/check`, returns `{"status":"ok"}`.
 The Google Gemini and FAISS RAG pipeline is available to backend Python code.
 The standalone Discord bot responds to `/ping`.
 
@@ -11,7 +11,7 @@ environment. Run each command from its component directory:
 
 | Component | Command | Configuration |
 |---|---|---|
-| [Backend](backend/) | `sh start.sh` | No credentials needed for the health endpoint. |
+| [Backend](backend/) | `sh start.sh` | Inject `API_TOKEN` into the process environment. |
 | [Discord bot](discordbot/README.md) | `uv run bot.py` | Set `DISCORD_BOT_TOKEN`. |
 | [Offline index builder](offline/README.md) | `uv run mclabs-index --help` | Set Gemini credentials and choose what to index. |
 
@@ -27,12 +27,15 @@ the repository root to keep the original default data location.
 RAG is not initialized by the API. See the [RAG documentation](backend/rag/RAG.md)
 for pipeline configuration, index preparation, and retrieval behavior.
 
-Routes are grouped under `/api`. The public `/api/health_check` route is rate
-limited but requires no credentials. The `/api/rag` and
-`/api/rag/server_status` routers are scaffolds with no endpoints yet. New RAG
-routes inherit authentication: set `API_TOKEN` on the server and send its
-raw value in the `Authorization` header (no `Bearer` prefix). Declare leaf
-routes before their router is included by its parent.
+Every request, including the health probe, must send the raw `API_TOKEN` value
+in a single `Authorization` header (no `Bearer` prefix). Inject a high-entropy
+token into the process environment, not YAML. The server will not start
+without a valid token. HTTP requests without valid credentials receive
+`401 Unauthorized` before routing or application rate limiting.
+
+Configure health probes to send the same header. A platform HTTP health check
+that cannot send custom headers cannot use this endpoint; use an authenticated
+monitor instead. Send credentials only over HTTPS outside local development.
 
 The default limit is 60 requests per minute per endpoint and client IP, with
 HTTP 429 and `Retry-After` when exceeded. To override it, place
