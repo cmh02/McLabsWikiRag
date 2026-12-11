@@ -1,0 +1,7 @@
+# Stores Infiscal Configuration / Secrets
+# This should be renamed to `infiscal.properties`, ignored for git tracking, and chmod to ro
+INFISICAL_SITE_URL=https://app.infisical.com
+INFISICAL_CLIENT_ID=your_client_id_here
+INFISICAL_CLIENT_SECRET=your_client_secret_here
+INFISICAL_PROJECT_ID=your_project_id_here
+INFISICAL_ENV=prod
