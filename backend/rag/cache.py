@@ -36,6 +36,91 @@ class SemanticCache:
 	"""SQLite-backed semantic lookup for previously answered questions."""
 
 	@staticmethod
+	def getUnverifiedQuestionIds(path: Path) -> list[int]:
+		"""Get Unverified Question IDs
+
+		Args:
+		    path (Path): Semantic cache database path.
+
+		Returns:
+		    list[int]: IDs of questions whose associated answers are unverified.
+		"""
+		if not path.exists():
+			return []
+
+		with closing(sqlite3.connect(path)) as database:
+			rows = database.execute(
+				"""
+				SELECT q.id
+				FROM questions AS q
+				JOIN answers AS a ON a.id = q.answer_id
+				WHERE a.verified = ?
+				ORDER BY q.id
+				""",
+				(SemanticCacheVerificationStatus.UNVERIFIED,),
+			).fetchall()
+		return [row[0] for row in rows]
+
+	@staticmethod
+	def getQuestion(path: Path, questionId: int) -> dict[str, int | str | bool] | None:
+		"""Get Question and Associated Answer
+
+		Args:
+		    path (Path): Semantic cache database path.
+		    questionId (int): Question row ID.
+
+		Returns:
+		    dict[str, int | str | bool] | None: Question and answer details, if found.
+		"""
+		if not path.exists():
+			return None
+
+		with closing(sqlite3.connect(path)) as database:
+			row = database.execute(
+				"""
+				SELECT q.id, q.text, a.id, a.text, a.verified
+				FROM questions AS q
+				JOIN answers AS a ON a.id = q.answer_id
+				WHERE q.id = ?
+				""",
+				(questionId,),
+			).fetchone()
+		if row is None:
+			return None
+		return {
+			"questionId": row[0],
+			"question": row[1],
+			"answerId": row[2],
+			"answer": row[3],
+			"verified": bool(row[4]),
+		}
+
+	@staticmethod
+	def verifyQuestion(path: Path, questionId: int) -> bool:
+		"""Verify a Question's Associated Answer
+
+		Args:
+		    path (Path): Semantic cache database path.
+		    questionId (int): Question row ID.
+
+		Returns:
+		    bool: Whether a matching question was found and its answer verified.
+		"""
+		if not path.exists():
+			return False
+
+		with closing(sqlite3.connect(path)) as database, database:
+			database.execute("PRAGMA foreign_keys = ON")
+			updated = database.execute(
+				"""
+				UPDATE answers SET verified = ?
+				WHERE id = (SELECT answer_id FROM questions WHERE id = ?)
+				""",
+				(SemanticCacheVerificationStatus.VERIFIED, questionId),
+			)
+			return updated.rowcount > 0
+
+	@staticmethod
 	def checkSemanticCache(
 		vector: NDArray[np.float32],
 		path: Path,
