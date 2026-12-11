@@ -18,14 +18,6 @@ class FrozenSection(BaseModel):
 	"""
 	model_config = ConfigDict(frozen=True)
 
-class MongoConfiguration(FrozenSection):
-	"""MongoDB Configuration
-
-	Configuration for connecting to MongoDB.
-	"""
-	connection_string: str
-	database_name: str
-
 class EmbeddingsConfiguration(FrozenSection):
 	"""Gemini model settings for online embeddings."""
 
@@ -99,7 +91,6 @@ class ApplicationConfig(BaseSettings):
 		nested_model_default_partial_update=True,
 	)
 
-	mongo: MongoConfiguration
 	rag: RagConfiguration
 	logging: LoggingConfig = Field(default_factory=LoggingConfig)
 

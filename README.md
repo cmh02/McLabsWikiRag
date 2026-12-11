@@ -27,7 +27,7 @@ repository data files.
 Ordinary backend settings live in [backend/config.yml](backend/config.yml) and
 are copied to `/app/config.yml` in the image. Pydantic loads and validates that
 file automatically at startup. Infisical supplies only secrets such as
-`MONGO__CONNECTION_STRING`, `RAG__API_KEY`, and `API_TOKEN`; startup fails if a
+`RAG__API_KEY` and `API_TOKEN`; startup fails if a
 required config value or secret is missing.
 
 RAG is not initialized by the API. See the [RAG documentation](backend/rag/RAG.md)
@@ -56,8 +56,8 @@ Build the backend container from the repository root with
 The container starts through the Infisical CLI. Set `INFISICAL_PROJECT_ID` and
 `INFISICAL_ENVIRONMENT` (and optionally `INFISICAL_PATH`) in Railway. Authenticate
 with the Universal Auth credentials `INFISICAL_CLIENT_ID` and
-`INFISICAL_CLIENT_SECRET`. Store `API_TOKEN`, `RAG__API_KEY`, and the MongoDB
-connection string in the selected Infisical project/environment. Infisical
+`INFISICAL_CLIENT_SECRET`. Store `API_TOKEN` and `RAG__API_KEY` in the selected
+Infisical project/environment. Infisical
 injects those secrets into the application process at startup; ordinary
 application settings remain in `config.yml`.
 
