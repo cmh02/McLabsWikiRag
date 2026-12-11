@@ -11,7 +11,7 @@ environment. Run each command from its component directory:
 
 | Component | Command | Configuration |
 |---|---|---|
-| [Backend](backend/) | `sh start.sh` | Inject `API_TOKEN` into the process environment. |
+| [Backend](backend/) | `sh start.sh` | Inject secrets with Infisical or run `uv` directly for local development. |
 | [Discord bot](discordbot/README.md) | `uv run bot.py` | Set `DISCORD_BOT_TOKEN`. |
 | [Offline index builder](offline/README.md) | `uv run mclabs-index --help` | Set Gemini credentials and choose what to index. |
 
@@ -20,9 +20,9 @@ environment. Run each command from its component directory:
 The server listens on port 3000 by default. Set `PORT` or `RAILWAY_API_PORT`
 to override it.
 
-When running from `backend/`, set `RAILWAY_DATA_DIRECTORY=../data` to use the
-repository's existing embeddings. Alternatively, run `sh backend/start.sh` from
-the repository root to keep the original default data location.
+The production image mounts a Railway volume at `/app/data`; upload the
+`semantic_cache.db` and `wiki.db` files there. The image does not contain
+repository data files.
 
 RAG is not initialized by the API. See the [RAG documentation](backend/rag/RAG.md)
 for pipeline configuration, index preparation, and retrieval behavior.
@@ -46,6 +46,14 @@ proxy, configure Uvicorn to trust forwarded addresses only from known proxies.
 
 Build the backend container from the repository root with
 `docker build -f backend/backend.DockerFile -t mclabs-backend .`.
+
+The container starts through the Infisical CLI. Set `INFISICAL_PROJECT_ID` and
+`INFISICAL_ENVIRONMENT` (and optionally `INFISICAL_PATH`) in Railway. Authenticate
+with either a short-lived `INFISICAL_TOKEN`, or Universal Auth credentials
+`INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET`. Store `API_TOKEN`, the
+Gemini key, and the remaining application settings in the selected Infisical
+project/environment. Infisical injects them into the application process at
+startup; they are not copied into the image.
 
 Set the Railway service variable `LOGGING__DISCORD__URL` (replacing
 `DISCORD_LOG_WEBHOOK_URL`) to mirror backend application logs to one Discord channel.
