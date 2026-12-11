@@ -13,6 +13,7 @@ from fastapi import APIRouter
 
 # Individual Routes
 from .health import HealthRouter
+from .cache import CacheRouter
 from .rag import RAGRouter
 from .mcstatus import MinecraftStatusRouter
 
@@ -33,5 +34,6 @@ class MasterRouter:
 			tags = ["API"],
 		)
 		self.router.include_router(HealthRouter().router)
+		self.router.include_router(CacheRouter().router)
 		self.router.include_router(RAGRouter().router)
 		self.router.include_router(MinecraftStatusRouter().router)

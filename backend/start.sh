@@ -43,5 +43,5 @@ exec infisical run \
 	-- sh -c '
 		unset INFISICAL_TOKEN INFISICAL_CLIENT_ID INFISICAL_CLIENT_SECRET
 		exec uv run --no-sync --project "$1" uvicorn src.api:createApp --factory \
-			--host 0.0.0.0 --port "$2"
+			--host :: --port "$2"
 	' sh "$project_dir" "${RAILWAY_API_PORT:-${PORT:-3000}}"

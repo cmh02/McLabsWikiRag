@@ -217,5 +217,5 @@ helpqa/
 .agents/
 .tools/
 
-# Database
+# Databases
 *.db

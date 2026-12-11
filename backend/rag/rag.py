@@ -17,7 +17,6 @@ from .embeddings import EmbeddingsManager
 from .generative import GenerativeManager, GenerativeStatus
 
 # Pipeline dependencies
-import asyncio
 import json
 import time
 from enum import Enum
@@ -47,6 +46,8 @@ class PipelineResult(FrozenResult):
 	time: float
 	source: PipelineAnswerSource
 	status: GenerativeStatus = "ANSWERED"
+	questionId: int | None = None
+	answerId: int | None = None
 
 class RagPipeline:
 	"""RAG Pipeline
@@ -140,18 +141,17 @@ class RagPipeline:
 		logger.info("Generated wiki response (%s) for %r: %s", response.status, query,
 			response.answer or "Unsure", extra={"event": "rag.answer"})
 
-		# Update cache for the new unverified answer, off event loop to prevent blocking
+		# Store generated answers before returning so their cache IDs are available in the response
+		questionId: int | None = None
+		answerId: int | None = None
 		if response.status == "ANSWERED" and response.answer.strip():
-			cacheWrite = asyncio.get_running_loop().run_in_executor(
-				None,
-				SemanticCache.updateSemanticCache,
+			questionId, answerId = SemanticCache.updateSemanticCache(
 				query,
 				response.answer,
 				cacheVector,
 				config.semantic_cache_database_path,
 			)
-			cacheWrite.add_done_callback(RagPipeline._logCacheWriteFailure)
-
+			
 		# Return result
 		return PipelineResult(
 			confidence=chunks[0][0] if response.status == "ANSWERED" else 0.0,
@@ -160,14 +160,6 @@ class RagPipeline:
 			time=time.perf_counter() - startTime,
 			source=PipelineAnswerSource.GEN_MODEL,
 			status=response.status,
+			questionId=questionId,
+			answerId=answerId,
 		)
-
-	@staticmethod
-	def _logCacheWriteFailure(cacheWrite: asyncio.Future[None]) -> None:
-		"""Log Background Cache Errors
-
-		Args:
-		    cacheWrite (asyncio.Future[None]): Completed or cancelled cache write.
-		"""
-		if not cacheWrite.cancelled() and (error := cacheWrite.exception()) is not None:
-			logger.error("Failed to update the semantic cache in the background", exc_info=error)
