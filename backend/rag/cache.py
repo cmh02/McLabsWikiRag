@@ -20,6 +20,7 @@ from numpy.typing import NDArray
 
 # Database support
 import sqlite3
+from typing import cast
 
 from ._vector_search import openVectorDatabase
 
@@ -86,7 +87,7 @@ class SemanticCache:
 		vector: NDArray[np.float32],
 		path: Path,
 		status: SemanticCacheVerificationStatus = SemanticCacheVerificationStatus.UNVERIFIED,
-	) -> None:
+	) -> tuple[int, int]:
 		"""Update Semantic Cache
 
 		Stores a question and answer atomically, creating the database schema
@@ -99,6 +100,9 @@ class SemanticCache:
 		    vector (NDArray[np.float32]): Normalized embedding of the question.
 		    path (Path): SQLite cache database path.
 		    status (SemanticCacheVerificationStatus): Verification status of the answer.
+
+		Returns:
+		    tuple[int, int]: Question ID and answer ID for the stored cache entry.
 
 		Raises:
 		    ValueError: The question or answer is blank.
@@ -146,7 +150,26 @@ class SemanticCache:
 				inserted = database.execute(
 					"INSERT INTO answers (text, verified) VALUES (?, ?)", (answer, status)
 				)
-				database.execute(
+				answerId = cast(int, inserted.lastrowid)
+				questionInsert = database.execute(
 					"INSERT INTO questions (text, embedding, answer_id) VALUES (?, ?, ?)",
-					(question, embedding, inserted.lastrowid),
+					(question, embedding, answerId),
 				)
+				questionId = cast(int, questionInsert.lastrowid)
+			else:
+				match = database.execute(
+					"""
+					SELECT q.id, a.id
+					FROM questions AS q
+					JOIN answers AS a ON a.id = q.answer_id
+					WHERE q.text = ? AND a.text = ? AND a.verified = ?
+					ORDER BY q.id DESC
+					LIMIT 1
+					""",
+					(question, answer, status),
+				).fetchone()
+				if match is None:
+					raise sqlite3.IntegrityError("Updated semantic cache entry could not be retrieved")
+				questionId, answerId = match
+
+		return questionId, answerId
