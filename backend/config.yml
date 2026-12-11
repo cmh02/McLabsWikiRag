@@ -1,0 +1,30 @@
+# Application configuration for the backend.
+#
+# Secrets are intentionally omitted from this file. Infisical must provide:
+#   RAG__API_KEY
+#
+# Pydantic validates this file together with those environment variables during
+# application creation. Startup fails if any required value is missing.
+
+rag:
+  embeddings_cache:
+    model_name: gemini-embedding-001
+    task_type: SEMANTIC_SIMILARITY
+    output_dimensions: 768
+  embeddings_corpus:
+    model_name: gemini-embedding-001
+    task_type: RETRIEVAL_DOCUMENT
+    output_dimensions: 768
+  semantic_cache_database_path: /app/data/semantic_cache.db
+  semantic_cache_confidence_threshold: 0.85
+  corpus_database_path: /app/data/wiki.db
+  retrieval_top_k: 5
+  retrieval_confidence_threshold: 0.65
+  generation:
+    model_name: gemini-3.5-flash-lite
+    temperature: 0.2
+    max_output_tokens: 1024
+  # The Gemini API key is secret and must come from Infisical.
+
+logging:
+  console_level: INFO

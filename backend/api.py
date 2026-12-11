@@ -1,66 +1,93 @@
-from contextlib import asynccontextmanager
+"""
+MC-Labs Backend - Application
+Author: @cmh02
 
+Main application entry point for the backend.
+Initializes FastAPI with configuration and handles any state concerns.
+"""
+
+# FastAPI Dependencies
 from fastapi import FastAPI
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
 
-from backend.rag.config import RagSettings
+# Application Support
+from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator
+import logging
 
+# Internal Modules
+from .auth import ApiKeyMiddleware, loadApiTokenDigest
+from .config import ApplicationConfig
+from .log_setup import backendLogging
+from .routes import MasterRouter
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    settings = RagSettings()
-    if not settings.config_ai or not settings.google_gemini_api_key:
-        yield
-        return
-
-    from google import genai
-
-    from backend.rag.docloader import MCL_WikiDocLoader
-    from backend.rag.document import DocumentSource
-    from backend.rag.rag import MCL_WikiRag
-
-    if (
-        not settings.google_gemini_model
-        or not settings.google_embedding_model
-        or settings.google_embedding_dimensions is None
-        or settings.rag_hp_semantic_cache_threshold is None
-    ):
-        raise ValueError(
-            "RAG requires GOOGLE_GEMINI_MODEL, GOOGLE_EMBEDDING_MODEL, "
-            "GOOGLE_EMBEDDING_DIMENSIONS, and RAG_HP_SEMANTIC_CACHE_THRESHOLD."
-        )
-
-    loader = MCL_WikiDocLoader(
-        dataDirectory=settings.railway_data_directory,
-        embeddingDimension=settings.google_embedding_dimensions,
-    )
-    loader.loadIndexAndDocuments()
-
-    with genai.Client(api_key=settings.google_gemini_api_key) as client:
-        app.state.InstanceRag = MCL_WikiRag(
-            client=client,
-            docLoader=loader,
-            generationModelName=settings.google_gemini_model,
-            embeddingModelName=settings.google_embedding_model,
-            embeddingDimension=settings.google_embedding_dimensions,
-            dynamicSourceScale={
-                DocumentSource.WIKI: settings.rag_hp_sourcescale_wiki,
-                DocumentSource.HELP_QUESTION: settings.rag_hp_sourcescale_faq,
-            },
-            dynamicTimeScale={
-                "recency": settings.rag_hp_recencyhalflife,
-                "season": settings.rag_hp_seasonboost,
-            },
-            cacheThreshold=settings.rag_hp_semantic_cache_threshold,
-        )
-        try:
-            yield
-        finally:
-            del app.state.InstanceRag
+logger = logging.getLogger(__name__)
 
 
-app = FastAPI(lifespan=lifespan, openapi_url=None)
+class Backend:
+	"""Backend Application
+
+	Maintains the API and all associated routes, middleware, and configuration.
+	"""
+
+	def __init__(self, config: ApplicationConfig, *, token_digest: bytes):
+		"""Initialize Backend
+
+		Launches the FastAPI application using provided configuration.
+
+		Args:
+			config (ApplicationConfig): ApplicationConfig object containing all configuration for the application.
+			token_digest (bytes): Digest of the environment-provided API token. Must be passed as keyword argument.
+		"""
+
+		# Store config for reusability throughout lifetime
+		self.config = config
+
+		# Initialize application without any public docs
+		self.app = FastAPI(lifespan=self.lifespan, openapi_url=None)
+
+		# Setup per-IP rate limiting
+		self.app.add_middleware(SlowAPIMiddleware)
+		self.app.state.limiter = Limiter(
+			key_func=get_remote_address,
+			default_limits=["60/minute"],
+			key_style="endpoint",
+			headers_enabled=True,
+		)
+		self.app.exception_handler(RateLimitExceeded)(_rate_limit_exceeded_handler)
+
+		# Starlette runs the last registered middleware first.
+		self.app.add_middleware(ApiKeyMiddleware, token_digest=token_digest)
+
+		# Setup router for all routes
+		self.app.include_router(MasterRouter().router)
+
+	@asynccontextmanager
+	async def lifespan(self, app: FastAPI) -> AsyncGenerator[None, None]:
+		"""Run Application Lifespan
+
+		Args:
+		    app (FastAPI): Application whose lifespan is running.
+
+		Yields:
+		    None: Control while the application is serving requests.
+		"""
+		async with backendLogging(self.config.logging):
+			logger.info("Backend online", extra={"event": "backend.online"})
+			try:
+				yield
+			finally:
+				logger.info("Backend offline", extra={"event": "backend.offline"})
 
 
-@app.get("/")
-async def health_check():
-    return {"status": "ok"}
+def createApp() -> FastAPI:
+	"""Create Backend Application
+
+	Returns:
+	    FastAPI: The configured application for Uvicorn to serve.
+	"""
+	token_digest = loadApiTokenDigest()
+	return Backend(ApplicationConfig.load(), token_digest=token_digest).app

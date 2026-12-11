@@ -13,14 +13,14 @@ sequenceDiagram
     participant App as App (Backend / Bot)
     participant Railtail as Railtail Gateway (socat)
     participant TS as Local Tailscale Daemon (socks5)
-    participant DB as Tailscale Target (MongoDB Node)
+    participant Target as Tailscale Target
 
-    App->>Railtail: Connect to internal port (e.g., :27017)
+    App->>Railtail: Connect to internal port (e.g., :8080)
     Note over Railtail: socat intercepts connection
     Railtail->>TS: Connect via SOCKS5 (localhost:1055)
     Note over TS: Routes over Tailscale user-space network
-    TS->>DB: Deliver traffic to Tailscale IP/Port
-    DB-->>TS: Response stream
+    TS->>Target: Deliver traffic to Tailscale IP/Port
+    Target-->>TS: Response stream
     TS-->>Railtail: SOCKS5 response stream
     Railtail-->>App: Return TCP bytes
 ```
@@ -39,8 +39,12 @@ sequenceDiagram
 | Variable Name | Description | Example |
 | :--- | :--- | :--- |
 | `TAILSCALE_AUTHKEY` | **Required** (or `TS_AUTHKEY`). Tailscale auth key/device token. | `tskey-auth-...` |
-| `PROXY_MAPPINGS` | **Required**. Comma-separated list of mapping definitions formatted as `local_port:target_host:target_port`. | `27017:100.115.92.19:27017,8080:dedi-host:8080` |
-| `TAILSCALE_HOSTNAME` | Optional. Hostname for this node on your Tailnet. | `railway-mongo-gateway` |
+| `PROXY_MAPPINGS` | **Required**. Comma-separated list of mapping definitions formatted as `local_port:target_host:target_port`. | `8080:service-a:8080,8443:service-b:443` |
+| `TAILSCALE_HOSTNAME` | Optional. Hostname for this node on your Tailnet. | `railway-gateway` |
+| `TAILSCALE_SERVE_BACKEND_HOST` | **Required**. Railway-private hostname of the backend to publish to the tailnet. | `backend.railway.internal` |
+| `TAILSCALE_SERVE_BACKEND_PORT` | Optional backend port. Defaults to `3000`. | `3000` |
+| `TAILSCALE_SERVE_LOCAL_PORT` | Optional loopback bridge port. Defaults to `18080`. | `18080` |
+| `TAILSCALE_SERVE_HTTPS_PORT` | Optional Tailscale Serve HTTPS port. Defaults to `443`. | `443` |
 
 ---
 
@@ -54,5 +58,11 @@ The gateway parses the `PROXY_MAPPINGS` variable. For each defined mapping:
 - It launches a background `socat` listener on the specified `local_port`.
 - When an incoming connection is received, `socat` negotiates with the local SOCKS5 proxy to route traffic to the target host and port over the Tailnet.
 
-### 3. Active Process Monitoring
+### 3. Publishing the backend to the tailnet
+The backend publishing path is separate from `PROXY_MAPPINGS`:
+- A local loopback `socat` listener bridges `TAILSCALE_SERVE_LOCAL_PORT` to the backend's Railway-private hostname.
+- `tailscale serve` publishes that loopback HTTP service privately to the tailnet over HTTPS.
+- Tailnet clients use the Tailscale Serve hostname; the backend does not need a public Railway domain.
+
+### 4. Active Process Monitoring
 The `start.sh` script monitors the PIDs of `tailscaled` and all `socat` forwarders. If any process crashes or exits, the script exits immediately with status `1`, causing the Railway container to restart automatically.
