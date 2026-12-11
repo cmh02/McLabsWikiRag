@@ -32,6 +32,7 @@ COPY backend/__init__.py backend/api.py backend/auth.py backend/config.py backen
 COPY backend/rag/ ./src/rag/
 COPY backend/routes/ ./src/routes/
 COPY backend/start.sh ./start.sh
+COPY backend/config.yml ./config.yml
 
 # Install the local project into the already-populated environment and verify
 # the lockfile still describes the complete application installation.

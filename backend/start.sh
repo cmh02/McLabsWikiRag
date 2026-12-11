@@ -5,6 +5,10 @@ set -eu
 # Keeping paths identical avoids import and virtual-environment ambiguity
 project_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
 
+# Run from the project root so ApplicationConfig.load() finds config.yml
+# consistently, regardless of the directory Docker used to invoke this script.
+cd "$project_dir"
+
 # Point the RAG databases at the Railway persistent volume
 : "${RAG__SEMANTIC_CACHE_DATABASE_PATH:=/app/data/semantic_cache.db}"
 : "${RAG__CORPUS_DATABASE_PATH:=/app/data/wiki.db}"

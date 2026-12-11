@@ -24,6 +24,12 @@ The production image mounts a Railway volume at `/app/data`; upload the
 `semantic_cache.db` and `wiki.db` files there. The image does not contain
 repository data files.
 
+Ordinary backend settings live in [backend/config.yml](backend/config.yml) and
+are copied to `/app/config.yml` in the image. Pydantic loads and validates that
+file automatically at startup. Infisical supplies only secrets such as
+`MONGO__CONNECTION_STRING`, `RAG__API_KEY`, and `API_TOKEN`; startup fails if a
+required config value or secret is missing.
+
 RAG is not initialized by the API. See the [RAG documentation](backend/rag/RAG.md)
 for pipeline configuration, index preparation, and retrieval behavior.
 
@@ -50,10 +56,10 @@ Build the backend container from the repository root with
 The container starts through the Infisical CLI. Set `INFISICAL_PROJECT_ID` and
 `INFISICAL_ENVIRONMENT` (and optionally `INFISICAL_PATH`) in Railway. Authenticate
 with the Universal Auth credentials `INFISICAL_CLIENT_ID` and
-`INFISICAL_CLIENT_SECRET`. Store `API_TOKEN`, the Gemini key, and the remaining
-application settings in the selected Infisical project/environment. Infisical
-injects them into the application process at startup; they are not copied into
-the image.
+`INFISICAL_CLIENT_SECRET`. Store `API_TOKEN`, `RAG__API_KEY`, and the MongoDB
+connection string in the selected Infisical project/environment. Infisical
+injects those secrets into the application process at startup; ordinary
+application settings remain in `config.yml`.
 
 Set the Railway service variable `LOGGING__DISCORD__URL` (replacing
 `DISCORD_LOG_WEBHOOK_URL`) to mirror backend application logs to one Discord channel.

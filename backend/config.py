@@ -79,12 +79,13 @@ class ApplicationConfig(BaseSettings):
 	"""Application Configuration
 
 	Manages all configuration for the application.
-	Application is loaded by default from a config.yml located within the backend directory.
-	Any environmental variables, such as those injected by Infisical, will override config.
+	Application is loaded by default from config.yml in the project working
+	directory. Secret fields are intentionally omitted from that file and must
+	be supplied through environment variables injected by Infisical.
 
 
 	Attributes:
-		GEMINI_API_KEY (str): API key for Gemini API. Injected by Infisical.
+		RAG__API_KEY (str): API key for Gemini API. Injected by Infisical.
 	"""
 	model_config = SettingsConfigDict(
 
