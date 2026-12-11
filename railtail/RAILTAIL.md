@@ -13,14 +13,14 @@ sequenceDiagram
     participant App as App (Backend / Bot)
     participant Railtail as Railtail Gateway (socat)
     participant TS as Local Tailscale Daemon (socks5)
-    participant DB as Tailscale Target (MongoDB Node)
+    participant Target as Tailscale Target
 
-    App->>Railtail: Connect to internal port (e.g., :27017)
+    App->>Railtail: Connect to internal port (e.g., :8080)
     Note over Railtail: socat intercepts connection
     Railtail->>TS: Connect via SOCKS5 (localhost:1055)
     Note over TS: Routes over Tailscale user-space network
-    TS->>DB: Deliver traffic to Tailscale IP/Port
-    DB-->>TS: Response stream
+    TS->>Target: Deliver traffic to Tailscale IP/Port
+    Target-->>TS: Response stream
     TS-->>Railtail: SOCKS5 response stream
     Railtail-->>App: Return TCP bytes
 ```
@@ -39,8 +39,8 @@ sequenceDiagram
 | Variable Name | Description | Example |
 | :--- | :--- | :--- |
 | `TAILSCALE_AUTHKEY` | **Required** (or `TS_AUTHKEY`). Tailscale auth key/device token. | `tskey-auth-...` |
-| `PROXY_MAPPINGS` | **Required**. Comma-separated list of mapping definitions formatted as `local_port:target_host:target_port`. | `27017:100.115.92.19:27017,8080:dedi-host:8080` |
-| `TAILSCALE_HOSTNAME` | Optional. Hostname for this node on your Tailnet. | `railway-mongo-gateway` |
+| `PROXY_MAPPINGS` | **Required**. Comma-separated list of mapping definitions formatted as `local_port:target_host:target_port`. | `8080:service-a:8080,8443:service-b:443` |
+| `TAILSCALE_HOSTNAME` | Optional. Hostname for this node on your Tailnet. | `railway-gateway` |
 
 ---
 

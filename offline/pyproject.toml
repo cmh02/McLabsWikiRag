@@ -1,0 +1,29 @@
+[project]
+name = "mclabs-offline"
+version = "0.1.0"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "beautifulsoup4==4.13.5",
+    "faiss-cpu==1.12.0",
+    "google-auth>=2.48.1",
+    "google-genai>=2.3.0",
+    "numpy==2.3.3",
+    "pydantic==2.11.9",
+    "python-dotenv>=1.0,<2",
+    "requests==2.32.5",
+    "tqdm>=4.67,<5",
+]
+
+[project.scripts]
+mclabs-index = "offline.cli:main"
+
+[dependency-groups]
+dev = ["types-tqdm"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["offline"]
+package-dir = { offline = "." }
