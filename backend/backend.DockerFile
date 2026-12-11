@@ -19,6 +19,5 @@ COPY backend/rag/ src/rag/
 COPY backend/routes/ src/routes/
 RUN uv sync --project src --locked --no-dev
 
-VOLUME ["/app/data"]
 EXPOSE 3000
 CMD ["sh", "src/start.sh"]
