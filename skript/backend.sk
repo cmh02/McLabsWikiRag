@@ -33,3 +33,5 @@ on script load:
         backend_messageLogFile("Infisical secrets failed to load API port!")
     if {-infisical::API_TOKEN} is not set:
         backend_messageLogFile("Infisical secrets failed to load API token!")
+
+
