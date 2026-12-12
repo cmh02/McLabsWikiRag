@@ -37,7 +37,7 @@ on script load:
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:
-            return {_response}.body()
+            return backend_parseResponseJson({_response})
         backend_messageLogFile("Get unverified cache questions failed with status code: %{_statusCode}%")
         return false
 
@@ -57,7 +57,7 @@ on script load:
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:
-            return {_response}.body()
+            return backend_parseResponseJson({_response})
         backend_messageLogFile("Get cache question failed with status code: %{_statusCode}%")
         return false
 
@@ -77,6 +77,6 @@ on script load:
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:
-            return {_response}.body()
+            return backend_parseResponseJson({_response})
         backend_messageLogFile("Cache question verification failed with status code: %{_statusCode}%")
         return false

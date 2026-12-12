@@ -40,6 +40,6 @@ on script load:
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:
-            return {_response}.body()
+            return backend_parseResponseJson({_response})
         backend_messageLogFile("RAG query failed with status code: %{_statusCode}%")
         return false
