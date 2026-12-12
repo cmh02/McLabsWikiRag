@@ -33,9 +33,7 @@ on script load:
         backend_messageLogFile("Infisical secrets failed to load API token!")
 
     # Do health check to see if backend is reachable
-    set {_url} to "https://%{-infisical::API_URL}%/api/health/check"
-    set {_token} to {-infisical::API_TOKEN}
-    run section {backend::api::health::check} async with {_url}, {_token} and store result in {_status} and wait
+    run section {backend::api::health::check} async and store result in {_status} and wait
     if {_status} is not true:
         backend_messageLogFile("Backend health check failed! Please check the backend service.")
         stop

@@ -24,9 +24,16 @@ on script load:
     # Route: /api/health/check
     # Endpoint: GET
     # Description: Health check to see if backend is reachable
-    create section with {_url}, {_token} stored in {backend::api::health::check}:
+    create section stored in {backend::api::health::check}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Health check failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Health check failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/health/check"
         set {_client} to HttpClient.newHttpClient()
-        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).GET().build()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).GET().build()
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:
