@@ -42,3 +42,39 @@ function backend_messageLogFile(message: strings="Error in Debugger Message - No
 # Easy conversion from request body to JSON object
 function backend_parseResponseJson(response: object) :: object:
     return JsonParser.parseString({_response}.body()).getAsJsonObject()
+
+# Easy parsing of string values from JSON object
+function backend_parseResponseJsonString(json: object, key: string) :: string:
+    if {_json}.has({_key}) is false:
+        return ""
+    return {_json}.get({_key}).getAsString()
+
+# Easy parsing of list of strings
+function backend_parseResponseJsonStringList(obj: object, key: text) :: strings:
+    if {_obj}.has({_key}) is false:
+        return {_none::*}
+    set {_el} to {_obj}.get({_key})
+    if {_el}.isJsonArray() is false:
+        return {_none::*}
+    loop ...{_el}.getAsJsonArray():
+        if loop-value.isJsonNull() is false:
+            add loop-value.getAsString() to {_out::*}
+    return {_out::*}
+
+# Easy parsing of number from JSON object
+function backend_parseResponseJsonInt(json: object, key: string) :: numbers:
+    if {_json}.has({_key}) is false:
+        return 0
+    return {_json}.get({_key}).getAsDouble()
+
+# Easy parsing of list of numbers
+function backend_parseResponseJsonDoubleList(obj: object, key: text) :: numbers:
+    if {_obj}.has({_key}) is false:
+        return {_none::*}
+    set {_el} to {_obj}.get({_key})
+    if {_el}.isJsonArray() is false:
+        return {_none::*}
+    loop ...{_el}.getAsJsonArray():
+        if loop-value.isJsonNull() is false:
+            add loop-value.getAsDouble() to {_out::*}
+    return {_out::*}
