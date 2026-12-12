@@ -13,15 +13,12 @@ This script provides utilities for connecting to the backend.
 It is expected that infisical secrets will have been loaded into RAM variables.
 ###
 
-# Log wrapper for backend work
-function backend_messageLogFile(message: strings="Error in Debugger Message - No Input Given!", addNewline: boolean=false, severity: string="NORMAL"):
-	messageLogFile("Backend", {_message::*}, "backend.log", {_addNewline}, {_severity})
-
 options:
     INFISICAL_PROPERTIES_FILE: plugins/Skript/infisical.properties
 
 import:
     java.lang.System
+    com.google.gson.JsonParser
 
 on script load:
     
@@ -37,3 +34,11 @@ on script load:
     if {_status} is not true:
         backend_messageLogFile("Backend health check failed! Please check the backend service.")
         stop
+
+# Log wrapper for backend work
+function backend_messageLogFile(message: strings="Error in Debugger Message - No Input Given!", addNewline: boolean=false, severity: string="NORMAL"):
+	messageLogFile("Backend", {_message::*}, "backend.log", {_addNewline}, {_severity})
+
+# Easy conversion from request body to JSON object
+function backend_parseResponseJson(response: object) :: object:
+    return JsonParser.parseString({_response}.body()).getAsJsonObject()

@@ -18,6 +18,7 @@ import:
     java.net.http.HttpClient
     java.net.http.HttpRequest
     java.net.http.HttpResponse$BodyHandlers
+    com.google.gson.JsonObject
 
 on script load:
 
@@ -33,8 +34,9 @@ on script load:
             return false
         set {_url} to "https://%{-infisical::API_URL}%/api/rag/query"
         set {_client} to HttpClient.newHttpClient()
-        set {_body} to "{\"query\":\"%{_query}%\"}"
-        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString({_body})).build()
+        set {_body} to new JsonObject()
+        {_body}.addProperty("query", {_query})
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString({_body}.toString())).build()
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:
