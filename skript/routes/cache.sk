@@ -24,9 +24,16 @@ on script load:
     # Route: /api/cache/unverified
     # Endpoint: GET
     # Description: Get IDs of questions linked to unverified answers
-    create section with {_url}, {_token} stored in {backend::api::cache::unverified}:
+    create section stored in {backend::api::cache::unverified}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Get unverified cache questions failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Get unverified cache questions failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/unverified"
         set {_client} to HttpClient.newHttpClient()
-        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).GET().build()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).GET().build()
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:
@@ -37,9 +44,16 @@ on script load:
     # Route: /api/cache/question/{questionId}
     # Endpoint: GET
     # Description: Get a question, its mapped answer, and verification state
-    create section with {_url}, {_token} stored in {backend::api::cache::question}:
+    create section with {_id} stored in {backend::api::cache::question}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Get cache question failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Get cache question failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/question/%{_id}%"
         set {_client} to HttpClient.newHttpClient()
-        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).GET().build()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).GET().build()
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:
@@ -50,9 +64,16 @@ on script load:
     # Route: /api/cache/verify/{questionId}
     # Endpoint: POST
     # Description: Mark the answer associated with a question as verified
-    create section with {_url}, {_token} stored in {backend::api::cache::verify}:
+    create section with {_id} stored in {backend::api::cache::verify}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Cache question verification failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Cache question verification failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/verify/%{_id}%"
         set {_client} to HttpClient.newHttpClient()
-        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).POST(HttpRequest.BodyPublishers.noBody()).build()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).POST(HttpRequest.BodyPublishers.noBody()).build()
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:

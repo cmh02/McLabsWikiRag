@@ -24,10 +24,17 @@ on script load:
     # Route: /api/rag/query
     # Endpoint: POST
     # Description: Query the Wiki using Retrieval-Augmented Generation
-    create section with {_url}, {_token}, {_query} stored in {backend::api::rag::query}:
+    create section with {_query} stored in {backend::api::rag::query}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("RAG query failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("RAG query failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/rag/query"
         set {_client} to HttpClient.newHttpClient()
         set {_body} to "{\"query\":\"%{_query}%\"}"
-        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString({_body})).build()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString({_body})).build()
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
         set {_statusCode} to {_response}.statusCode()
         if {_statusCode} is 200:
