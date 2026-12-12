@@ -10,5 +10,26 @@ Version: 1.0
 
 This script provides utilities for connecting to the backend.
 
-It is expected that infiscal secrets will have been loaded into RAM variables:
+It is expected that infisical secrets will have been loaded into RAM variables.
 ###
+
+# Log wrapper for backend work
+function backend_messageLogFile(message: strings="Error in Debugger Message - No Input Given!", addNewline: boolean=false, severity: string="NORMAL"):
+	messageLogFile("Backend", {_message::*}, "backend.log", {_addNewline}, {_severity})
+
+options:
+    INFISICAL_PROPERTIES_FILE: plugins/Skript/infisical.properties
+
+import:
+    java.lang.System
+
+on script load:
+    
+    # Load infisical secrets and validate
+    infisical_loadSecrets("{@INFISICAL_PROPERTIES_FILE}")
+    if {-infisical::API_URL} is not set:
+        backend_messageLogFile("Infisical secrets failed to load API URL!")
+    if {-infisical::API_PORT} is not set:
+        backend_messageLogFile("Infisical secrets failed to load API port!")
+    if {-infisical::API_TOKEN} is not set:
+        backend_messageLogFile("Infisical secrets failed to load API token!")
