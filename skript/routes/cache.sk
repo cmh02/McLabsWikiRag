@@ -12,3 +12,50 @@ This script provides utilities for connecting to the backend.
 
 It is expected that infisical secrets will have been loaded into RAM variables.
 ###
+
+import:
+    java.net.URI
+    java.net.http.HttpClient
+    java.net.http.HttpRequest
+    java.net.http.HttpResponse$BodyHandlers
+
+on script load:
+
+    # Route: /api/cache/unverified
+    # Endpoint: GET
+    # Description: Get IDs of questions linked to unverified answers
+    create section with {_url}, {_token} stored in {backend::api::cache::unverified}:
+        set {_client} to HttpClient.newHttpClient()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).GET().build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return {_response}.body()
+        backend_messageLogFile("Get unverified cache questions failed with status code: %{_statusCode}%")
+        return false
+
+    # Route: /api/cache/question/{questionId}
+    # Endpoint: GET
+    # Description: Get a question, its mapped answer, and verification state
+    create section with {_url}, {_token} stored in {backend::api::cache::question}:
+        set {_client} to HttpClient.newHttpClient()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).GET().build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return {_response}.body()
+        backend_messageLogFile("Get cache question failed with status code: %{_statusCode}%")
+        return false
+
+    # Route: /api/cache/verify/{questionId}
+    # Endpoint: POST
+    # Description: Mark the answer associated with a question as verified
+    create section with {_url}, {_token} stored in {backend::api::cache::verify}:
+        set {_client} to HttpClient.newHttpClient()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).POST(HttpRequest.BodyPublishers.noBody()).build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return {_response}.body()
+        backend_messageLogFile("Cache question verification failed with status code: %{_statusCode}%")
+        return false

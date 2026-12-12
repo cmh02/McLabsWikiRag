@@ -12,3 +12,25 @@ This script provides utilities for connecting to the backend.
 
 It is expected that infisical secrets will have been loaded into RAM variables.
 ###
+
+import:
+    java.net.URI
+    java.net.http.HttpClient
+    java.net.http.HttpRequest
+    java.net.http.HttpResponse$BodyHandlers
+
+on script load:
+
+    # Route: /api/rag/query
+    # Endpoint: POST
+    # Description: Query the Wiki using Retrieval-Augmented Generation
+    create section with {_url}, {_token}, {_query} stored in {backend::api::rag::query}:
+        set {_client} to HttpClient.newHttpClient()
+        set {_body} to "{\"query\":\"%{_query}%\"}"
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString({_body})).build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return {_response}.body()
+        backend_messageLogFile("RAG query failed with status code: %{_statusCode}%")
+        return false
