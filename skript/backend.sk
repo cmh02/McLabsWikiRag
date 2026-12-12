@@ -39,21 +39,34 @@ on script load:
 function backend_messageLogFile(message: strings="Error in Debugger Message - No Input Given!", addNewline: boolean=false, severity: string="NORMAL"):
 	messageLogFile("Backend", {_message::*}, "backend.log", {_addNewline}, {_severity})
 
-# Easy conversion from request body to JSON object
-function backend_parseResponseJson(response: object) :: object:
+# Convert a JSON string into a JSON object (for values returned across async sections)
+function backend_jsonFromString(json: string) :: object:
+    return JsonParser.parseString({_json}).getAsJsonObject()
+
+# Easy conversion from an HTTP response body to a JSON object
+function backend_jsonFromResponse(response: object) :: object:
     return JsonParser.parseString({_response}.body()).getAsJsonObject()
 
-# Easy parsing of string values from JSON object
-function backend_parseResponseJsonString(json: object, key: string) :: string:
+# Parse a string value from a JSON object, converting a string result to JSON when needed
+function backend_parser_stringFromJson(json: object, key: string) :: string:
     if {_json}.has({_key}) is false:
-        return ""
+        set {_json} to backend_jsonFromString("%{_json}%")
+    if {_json}.has({_key}) is false:
+        return {_none}
     return {_json}.get({_key}).getAsString()
 
-# Easy parsing of list of strings
-function backend_parseResponseJsonStringList(obj: object, key: text) :: strings:
-    if {_obj}.has({_key}) is false:
+# Parse a list of string values from a JSON object, converting a string result when needed
+function backend_parser_stringListFromJson(json: object, key: string) :: strings:
+    if {_json}.has({_key}) is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+    if {_json}.has({_key}) is false:
         return {_none::*}
-    set {_el} to {_obj}.get({_key})
+    set {_el} to {_json}.get({_key})
+    if {_el}.isJsonArray() is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+        if {_json}.has({_key}) is false:
+            return {_none::*}
+        set {_el} to {_json}.get({_key})
     if {_el}.isJsonArray() is false:
         return {_none::*}
     loop ...{_el}.getAsJsonArray():
@@ -61,17 +74,26 @@ function backend_parseResponseJsonStringList(obj: object, key: text) :: strings:
             add loop-value.getAsString() to {_out::*}
     return {_out::*}
 
-# Easy parsing of number from JSON object
-function backend_parseResponseJsonInt(json: object, key: string) :: numbers:
+# Parse a number from a JSON object, converting a string result to JSON when needed
+function backend_parser_numberFromJson(json: object, key: string) :: number:
     if {_json}.has({_key}) is false:
-        return 0
+        set {_json} to backend_jsonFromString("%{_json}%")
+    if {_json}.has({_key}) is false:
+        return {_none}
     return {_json}.get({_key}).getAsDouble()
 
-# Easy parsing of list of numbers
-function backend_parseResponseJsonDoubleList(obj: object, key: text) :: numbers:
-    if {_obj}.has({_key}) is false:
+# Parse a list of numbers from a JSON object, converting a string result when needed
+function backend_parser_numberListFromJson(json: object, key: string) :: numbers:
+    if {_json}.has({_key}) is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+    if {_json}.has({_key}) is false:
         return {_none::*}
-    set {_el} to {_obj}.get({_key})
+    set {_el} to {_json}.get({_key})
+    if {_el}.isJsonArray() is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+        if {_json}.has({_key}) is false:
+            return {_none::*}
+        set {_el} to {_json}.get({_key})
     if {_el}.isJsonArray() is false:
         return {_none::*}
     loop ...{_el}.getAsJsonArray():
