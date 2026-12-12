@@ -2,13 +2,13 @@
 
 --- SKRIPT INFORMATION ---
 
-MCL - Infiscal Connector
+MCL - Infisical Connector
 Author: @cmh02
 Version: 1.0
 
 --- DEVELOPER NOTES ---
 
-This script provides utilities for connecting to Infiscal to obtain secrets.
+This script provides utilities for connecting to Infisical to obtain secrets.
 
 It is expected that a `infiscal.properties` file exists at the defined location with the following:
     - INFISICAL_SITE_URL
@@ -22,7 +22,7 @@ a depending script needs secrets and store them into RAM variables - i.e. `{-lik
 ###
 
 options:
-    INFISCAL_PROPERTIES_FILE: plugins/skript/infiscal.properties
+    INFISCAL_PROPERTIES_FILE: plugins/skript/infisical.properties
 
 import:
     java.io.FileInputStream
