@@ -26,7 +26,6 @@ options:
 
 import:
     java.io.FileInputStream
-    java.util.Properties
     java.net.URI
     java.net.http.HttpClient
     java.net.http.HttpRequest
@@ -42,52 +41,50 @@ function infiscal_messageLogFile(message: strings="Error in Debugger Message - N
 # Load secrets from infiscal and store them into RAM variables
 function infiscal_loadSecrets():
 
-    create new section stored in {_load}:
+    # Load the properties file to obtain infiscal configuration
+    set {_propsClass} to class "java.util.Properties"
+    set {_props} to new {_propsClass}()
+    set {_stream} to new FileInputStream("{@INFISCAL_PROPERTIES_FILE}")
+    {_props}.load({_stream})
+    {_stream}.close()
 
-        # Load the properties file to obtain infiscal configuration
-        set {_props} to new Properties()
-        set {_stream} to new FileInputStream("{@INFISCAL_PROPERTIES_FILE}")
-        {_props}.load({_stream})
-        {_stream}.close()
+    # Pull out individual properties
+    set {_baseUrl} to {_props}.getProperty("INFISICAL_SITE_URL")
+    set {_clientId} to {_props}.getProperty("INFISICAL_CLIENT_ID")
+    set {_clientSecret} to {_props}.getProperty("INFISICAL_CLIENT_SECRET")
+    set {_projectId} to {_props}.getProperty("INFISICAL_PROJECT_ID")
+    set {_env} to {_props}.getProperty("INFISICAL_ENV")
 
-        # Pull out individual properties
-        set {_baseUrl} to {_props}.getProperty("INFISICAL_SITE_URL")
-        set {_clientId} to {_props}.getProperty("INFISICAL_CLIENT_ID")
-        set {_clientSecret} to {_props}.getProperty("INFISICAL_CLIENT_SECRET")
-        set {_projectId} to {_props}.getProperty("INFISICAL_PROJECT_ID")
-        set {_env} to {_props}.getProperty("INFISICAL_ENV")
+    # Get a client for making requests to infiscal
+    set {_client} to HttpClient.newHttpClient()
 
-        # Get a client for making requests to infiscal
-        set {_client} to HttpClient.newHttpClient()
+    # Use universal auth with client id + client secret to obtain access token
+    set {_authBody} to new JsonObject()
+    {_authBody}.addProperty("clientId", {_clientId})
+    {_authBody}.addProperty("clientSecret", {_clientSecret})
+    set {_authReq} to HttpRequest.newBuilder().uri(URI.create("%{_baseUrl}%/api/v1/auth/universal-auth/login")).header("Content-Type", "application/json").POST(BodyPublishers.ofString({_authBody}.toString())).build()
+    set {_authRes} to {_client}.send({_authReq}, BodyHandlers.ofString())
+    if {_authRes}.statusCode() is not 200:
+        infiscal_messageLogFile("Failed to authenticate with Infiscal. Status Code: %{_authRes}.statusCode()%")
+        stop
+    set {_authJson} to JsonParser.parseString({_authRes}.body()).getAsJsonObject()
+    set {_token} to {_authJson}.get("accessToken").getAsString()
 
-        # Use universal auth with client id + client secret to obtain access token
-        set {_authBody} to new JsonObject()
-        {_authBody}.addProperty("clientId", {_clientId})
-        {_authBody}.addProperty("clientSecret", {_clientSecret})
-        set {_authReq} to HttpRequest.newBuilder().uri(URI.create("%{_baseUrl}%/api/v1/auth/universal-auth/login")).header("Content-Type", "application/json").POST(BodyPublishers.ofString({_authBody}.toString())).build()
-        set {_authRes} to {_client}.send({_authReq}, BodyHandlers.ofString())
-        if {_authRes}.statusCode() is not 200:
-            infiscal_messageLogFile("Failed to authenticate with Infiscal. Status Code: %{_authRes}.statusCode()%")
-            stop
-        set {_authJson} to JsonParser.parseString({_authRes}.body()).getAsJsonObject()
-        set {_token} to {_authJson}.get("accessToken").getAsString()
+    # Fetch all secrets
+    set {_secretsUrl} to "%{_baseUrl}%/api/v3/secrets/raw?workspaceId=%{_projectId}%&environment=%{_env}%"
+    set {_secretsReq} to HttpRequest.newBuilder().uri(URI.create({_secretsUrl})).header("Authorization", "Bearer %{_token}%").GET().build()
+    set {_secretsRes} to {_client}.send({_secretsReq}, BodyHandlers.ofString())
+    if {_secretsRes}.statusCode() is not 200:
+        infiscal_messageLogFile("Failed to fetch secrets from Infiscal. Status Code: %{_secretsRes}.statusCode()%")
+        stop
+    
+    # Load secrets into ram
+    set {_root} to JsonParser.parseString({_secretsRes}.body()).getAsJsonObject()
+    set {_secretsArray} to {_root}.getAsJsonArray("secrets")
+    loop ...{_secretsArray}:
+        set {_item} to loop-value.getAsJsonObject()
+        set {_key} to {_item}.get("secretKey").getAsString()
+        set {_val} to {_item}.get("secretValue").getAsString()
+        set {-infiscal::%{_key}%} to {_val}
 
-        # Fetch all secrets
-        set {_secretsUrl} to "%{_baseUrl}%/api/v3/secrets/raw?workspaceId=%{_projectId}%&environment=%{_env}%"
-        set {_secretsReq} to HttpRequest.newBuilder().uri(URI.create({_secretsUrl})).header("Authorization", "Bearer %{_token}%").GET().build()
-        set {_secretsRes} to {_client}.send({_secretsReq}, BodyHandlers.ofString())
-        if {_secretsRes}.statusCode() is not 200:
-            infiscal_messageLogFile("Failed to fetch secrets from Infiscal. Status Code: %{_secretsRes}.statusCode()%")
-            return false
-        
-        # Load secrets into ram
-        set {_root} to JsonParser.parseString({_secretsRes}.body()).getAsJsonObject()
-        set {_secretsArray} to {_root}.getAsJsonArray("secrets")
-        loop ...{_secretsArray}:
-            set {_item} to loop-value.getAsJsonObject()
-            set {_key} to {_item}.get("secretKey").getAsString()
-            set {_val} to {_item}.get("secretValue").getAsString()
-            set {-infiscal::%{_key}%} to {_val}
-
-    run section {_load} async and wait
     infiscal_messageLogFile("Successfully loaded secrets from Infiscal!")
