@@ -1,0 +1,14 @@
+###
+
+--- SKRIPT INFORMATION ---
+
+MCL - Backend Connector - Routes - RAG
+Author: @cmh02
+Version: 1.0
+
+--- DEVELOPER NOTES ---
+
+This script provides utilities for connecting to the backend.
+
+It is expected that infisical secrets will have been loaded into RAM variables.
+###

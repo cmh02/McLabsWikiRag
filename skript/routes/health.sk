@@ -1,0 +1,35 @@
+###
+
+--- SKRIPT INFORMATION ---
+
+MCL - Backend Connector - Routes - Health
+Author: @cmh02
+Version: 1.0
+
+--- DEVELOPER NOTES ---
+
+This script provides utilities for connecting to the backend.
+
+It is expected that infisical secrets will have been loaded into RAM variables.
+###
+
+import:
+    java.net.URI
+    java.net.http.HttpClient
+    java.net.http.HttpRequest
+    java.net.http.HttpResponse$BodyHandlers
+
+on script load:
+
+    # Route: /api/health/check
+    # Endpoint: GET
+    # Description: Health check to see if backend is reachable
+    create section with {_url}, {_token} stored in {backend::api::health::check}:
+        set {_client} to HttpClient.newHttpClient()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {_token}).GET().build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return true
+        backend_messageLogFile("Health check failed with status code: %{_statusCode}%")
+        return false

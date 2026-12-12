@@ -29,9 +29,13 @@ on script load:
     infisical_loadSecrets("{@INFISICAL_PROPERTIES_FILE}")
     if {-infisical::API_URL} is not set:
         backend_messageLogFile("Infisical secrets failed to load API URL!")
-    if {-infisical::API_PORT} is not set:
-        backend_messageLogFile("Infisical secrets failed to load API port!")
     if {-infisical::API_TOKEN} is not set:
         backend_messageLogFile("Infisical secrets failed to load API token!")
 
-
+    # Do health check to see if backend is reachable
+    set {_url} to "https://%{-infisical::API_URL}%/api/health/check"
+    set {_token} to {-infisical::API_TOKEN}
+    run section {backend::api::health::check} async with {_url}, {_token} and store result in {_status} and wait
+    if {_status} is not true:
+        backend_messageLogFile("Backend health check failed! Please check the backend service.")
+        stop
