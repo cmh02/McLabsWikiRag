@@ -34,7 +34,7 @@ class CacheRouter:
 			methods=["GET"],
 		)
 		self.router.add_api_route(
-			"/verify/{questionId}",
+			"/question/{questionId}/verify",
 			self.verifyQuestion,
 			methods=["POST"],
 		)

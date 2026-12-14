@@ -61,7 +61,7 @@ on script load:
         backend_messageLogFile("Get cache question failed with status code: %{_statusCode}%")
         return false
 
-    # Route: /api/cache/verify/{questionId}
+    # Route: /api/cache/question/{questionId}/verify
     # Endpoint: POST
     # Description: Mark the answer associated with a question as verified
     create section with {_id} stored in {backend::api::cache::verify}:
@@ -71,7 +71,7 @@ on script load:
         if {-infisical::API_TOKEN} is not set:
             backend_messageLogFile("Cache question verification failed: Infisical API token is not set!")
             return false
-        set {_url} to "https://%{-infisical::API_URL}%/api/cache/verify/%{_id}%"
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/question/%{_id}%/verify"
         set {_client} to HttpClient.newHttpClient()
         set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).POST(HttpRequest.BodyPublishers.noBody()).build()
         set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
