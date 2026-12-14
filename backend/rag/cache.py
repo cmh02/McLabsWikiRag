@@ -96,28 +96,32 @@ class SemanticCache:
 		}
 
 	@staticmethod
-	def verifyQuestion(path: Path, questionId: int) -> bool:
-		"""Verify a Question's Associated Answer
+	def updateAnswerVerification(path: Path, answerId: int, verified: bool) -> bool:
+		"""Set an answer's verification state.
 
 		Args:
 		    path (Path): Semantic cache database path.
-		    questionId (int): Question row ID.
+		    answerId (int): Answer row ID.
+		    verified (bool): Whether the answer is verified.
 
 		Returns:
-		    bool: Whether a matching question was found and its answer verified.
+		    bool: Whether a matching answer was found and updated.
 		"""
 		if not path.exists():
 			return False
 
 		with closing(sqlite3.connect(path)) as database, database:
 			database.execute("PRAGMA foreign_keys = ON")
-			updated = database.execute(
-				"""
-				UPDATE answers SET verified = ?
-				WHERE id = (SELECT answer_id FROM questions WHERE id = ?)
-				""",
-				(SemanticCacheVerificationStatus.VERIFIED, questionId),
-			)
+			updated = database.execute("UPDATE answers SET verified = ? WHERE id = ?", (int(verified), answerId))
+			return updated.rowcount > 0
+
+	@staticmethod
+	def updateAnswerText(path: Path, answerId: int, text: str) -> bool:
+		"""Replace the text for an answer row."""
+		if not path.exists():
+			return False
+		with closing(sqlite3.connect(path)) as database, database:
+			updated = database.execute("UPDATE answers SET text = ? WHERE id = ?", (text, answerId))
 			return updated.rowcount > 0
 
 	@staticmethod
