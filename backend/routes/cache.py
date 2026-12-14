@@ -43,6 +43,16 @@ class CacheRouter:
 			methods=["GET"],
 		)
 		self.router.add_api_route(
+			"/answer/latest",
+			self.getLatestAnswer,
+			methods=["GET"],
+		)
+		self.router.add_api_route(
+			"/answer/{answerId}",
+			self.getAnswer,
+			methods=["GET"],
+		)
+		self.router.add_api_route(
 			"/answer/{answerId}/verification",
 			self.updateAnswerVerification,
 			methods=["PATCH"]
@@ -65,6 +75,25 @@ class CacheRouter:
 		if question is None:
 			raise HTTPException(status_code=404, detail="Question not found")
 		return question
+
+	def getAnswer(self, answerId: int) -> dict[str, int | str | bool]:
+		"""Get an answer and its verification state."""
+		config = ApplicationConfig.load().rag
+		answer = SemanticCache.getAnswer(config.semantic_cache_database_path, answerId)
+		if answer is None:
+			raise HTTPException(status_code=404, detail="Answer not found")
+		return answer
+
+	def getLatestAnswer(self) -> dict[str, int | str | bool]:
+		"""Get the latest answer and its verification state."""
+		config = ApplicationConfig.load().rag
+		answerId = SemanticCache.getLatestAnswerId(config.semantic_cache_database_path)
+		if answerId is None:
+			raise HTTPException(status_code=404, detail="Answer not found")
+		answer = SemanticCache.getAnswer(config.semantic_cache_database_path, answerId)
+		if answer is None:
+			raise HTTPException(status_code=404, detail="Answer not found")
+		return answer
 
 	def updateAnswerVerification(self, answerId: int, update: AnswerVerificationUpdate) -> dict[str, int | bool]:
 		"""Set an answer's verification state."""

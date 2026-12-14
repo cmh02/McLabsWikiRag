@@ -62,6 +62,46 @@ on script load:
         backend_messageLogFile("Get cache question failed with status code: %{_statusCode}%")
         return false
 
+    # Route: /api/cache/answer/latest
+    # Endpoint: GET
+    # Description: Get the latest answer and verification state
+    create section stored in {backend::api::cache::answer::latest}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Get latest cache answer failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Get latest cache answer failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/answer/latest"
+        set {_client} to HttpClient.newHttpClient()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).GET().build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return backend_jsonFromResponse({_response})
+        backend_messageLogFile("Get latest cache answer failed with status code: %{_statusCode}%")
+        return false
+
+    # Route: /api/cache/answer/{answerId}
+    # Endpoint: GET
+    # Description: Get an answer and its verification state
+    create section with {_id} stored in {backend::api::cache::answer}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Get cache answer failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Get cache answer failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/answer/%{_id}%"
+        set {_client} to HttpClient.newHttpClient()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).GET().build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return backend_jsonFromResponse({_response})
+        backend_messageLogFile("Get cache answer failed with status code: %{_statusCode}%")
+        return false
+
     # Route: /api/cache/answer/{answerId}/verification
     # Endpoint: PATCH
     # Description: Set an answer's verification state
