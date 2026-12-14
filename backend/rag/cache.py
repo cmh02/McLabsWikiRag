@@ -36,6 +36,31 @@ class SemanticCache:
 	"""SQLite-backed semantic lookup for previously answered questions."""
 
 	@staticmethod
+	def getAnswer(path: Path, answerId: int) -> dict[str, int | str | bool] | None:
+		"""Get an answer and its verification state by ID."""
+		if not path.exists():
+			return None
+
+		with closing(sqlite3.connect(path)) as database:
+			row = database.execute(
+				"SELECT id, text, verified FROM answers WHERE id = ?",
+				(answerId,),
+			).fetchone()
+		if row is None:
+			return None
+		return {"answerId": row[0], "answer": row[1], "verified": bool(row[2])}
+
+	@staticmethod
+	def getLatestAnswerId(path: Path) -> int | None:
+		"""Get the highest answer ID, or None when the cache has no answers."""
+		if not path.exists():
+			return None
+
+		with closing(sqlite3.connect(path)) as database:
+			row = database.execute("SELECT MAX(id) FROM answers").fetchone()
+		return row[0] if row is not None else None
+
+	@staticmethod
 	def getUnverifiedQuestionIds(path: Path) -> list[int]:
 		"""Get Unverified Question IDs
 
