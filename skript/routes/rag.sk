@@ -1,0 +1,73 @@
+###
+
+--- SKRIPT INFORMATION ---
+
+MCL - Backend Connector - Routes - RAG
+Author: @cmh02
+Version: 1.0
+
+--- DEVELOPER NOTES ---
+
+This script provides utilities for connecting to the backend.
+
+It is expected that infisical secrets will have been loaded into RAM variables.
+
+The use of the RAG system is very straightfoward. While the section below provides all
+possible response structure, the key usage is as follows:
+
+    ```
+    clear {_result}
+    run section {backend::api::rag::query} async with arg-1 and store result in {_result} and wait
+    set {_status} to backend_parser_stringFromJson({_result}, "status")
+    set {_answer} to backend_parser_stringFromJson({_result}, "answer")
+    set {_source} to backend_parser_stringFromJson({_result}, "source")   
+    ```
+
+Further automation can be added using the `questionId` and `answerId` values to verify
+newly-generated questions via the cache API routes.
+###
+
+import:
+    java.net.URI
+    java.net.http.HttpClient
+    java.net.http.HttpRequest
+    java.net.http.HttpResponse$BodyHandlers
+    com.google.gson.JsonObject
+
+on script load:
+
+    ###
+    Route: /api/rag/query
+    Endpoint: POST
+    Description: Query the Wiki using Retrieval-Augmented Generation
+    
+    Response Structure:
+    {
+        "confidence": number [0-1],
+        "question": string [query],
+        "answer": string,
+        "time": number [seconds],
+        "source": string ["gen_model" | "semantic_cache"],
+        "status": string ["ANSWERED" | "UNSURE"],
+        "questionId": number [only on semantic cache update],
+        "answerId": number [only on semantic cache update]
+    }
+    ###
+    create section with {_query} stored in {backend::api::rag::query}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("RAG query failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("RAG query failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/rag/query"
+        set {_client} to HttpClient.newHttpClient()
+        set {_body} to new JsonObject()
+        {_body}.addProperty("query", {_query})
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString({_body}.toString())).build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return backend_jsonFromResponse({_response})
+        backend_messageLogFile("RAG query failed with status code: %{_statusCode}%")
+        return false

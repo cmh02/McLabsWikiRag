@@ -219,3 +219,6 @@ helpqa/
 
 # Databases
 *.db
+
+# Secret management
+*.properties

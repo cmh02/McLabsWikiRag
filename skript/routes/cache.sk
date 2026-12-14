@@ -1,0 +1,107 @@
+###
+
+--- SKRIPT INFORMATION ---
+
+MCL - Backend Connector - Routes - Cache
+Author: @cmh02
+Version: 1.0
+
+--- DEVELOPER NOTES ---
+
+This script provides utilities for connecting to the backend.
+
+It is expected that infisical secrets will have been loaded into RAM variables.
+###
+
+import:
+    java.net.URI
+    java.net.http.HttpClient
+    java.net.http.HttpRequest
+    java.net.http.HttpResponse$BodyHandlers
+    com.google.gson.JsonObject
+
+on script load:
+
+    # Route: /api/cache/unverified
+    # Endpoint: GET
+    # Description: Get IDs of questions linked to unverified answers
+    create section stored in {backend::api::cache::unverified}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Get unverified cache questions failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Get unverified cache questions failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/unverified"
+        set {_client} to HttpClient.newHttpClient()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).GET().build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return backend_jsonFromResponse({_response})
+        backend_messageLogFile("Get unverified cache questions failed with status code: %{_statusCode}%")
+        return false
+
+    # Route: /api/cache/question/{questionId}
+    # Endpoint: GET
+    # Description: Get a question, its mapped answer, and verification state
+    create section with {_id} stored in {backend::api::cache::question}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Get cache question failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Get cache question failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/question/%{_id}%"
+        set {_client} to HttpClient.newHttpClient()
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).GET().build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return backend_jsonFromResponse({_response})
+        backend_messageLogFile("Get cache question failed with status code: %{_statusCode}%")
+        return false
+
+    # Route: /api/cache/answer/{answerId}/verification
+    # Endpoint: PATCH
+    # Description: Set an answer's verification state
+    create section with {_id} and {_verified} stored in {backend::api::cache::answer::verification}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Cache answer verification update failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Cache answer verification update failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/answer/%{_id}%/verification"
+        set {_client} to HttpClient.newHttpClient()
+        set {_body} to new JsonObject()
+        {_body}.addProperty("verified", {_verified})
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).header("Content-Type", "application/json").method("PATCH", HttpRequest.BodyPublishers.ofString({_body}.toString())).build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return backend_jsonFromResponse({_response})
+        backend_messageLogFile("Cache answer verification update failed with status code: %{_statusCode}%")
+        return false
+
+    # Route: /api/cache/answer/{answerId}/text
+    # Endpoint: PATCH
+    # Description: Replace an answer's text
+    create section with {_id} and {_text} stored in {backend::api::cache::answer::text}:
+        if {-infisical::API_URL} is not set:
+            backend_messageLogFile("Cache answer text update failed: Infisical API URL is not set!")
+            return false
+        if {-infisical::API_TOKEN} is not set:
+            backend_messageLogFile("Cache answer text update failed: Infisical API token is not set!")
+            return false
+        set {_url} to "https://%{-infisical::API_URL}%/api/cache/answer/%{_id}%/text"
+        set {_client} to HttpClient.newHttpClient()
+        set {_body} to new JsonObject()
+        {_body}.addProperty("text", {_text})
+        set {_request} to HttpRequest.newBuilder().uri(URI.create({_url})).header("Authorization", {-infisical::API_TOKEN}).header("Content-Type", "application/json").method("PATCH", HttpRequest.BodyPublishers.ofString({_body}.toString())).build()
+        set {_response} to {_client}.send({_request}, BodyHandlers.ofString())
+        set {_statusCode} to {_response}.statusCode()
+        if {_statusCode} is 200:
+            return backend_jsonFromResponse({_response})
+        backend_messageLogFile("Cache answer text update failed with status code: %{_statusCode}%")
+        return false

@@ -1,19 +1,28 @@
 """
 MC-Labs Backend - Routes - Semantic Cache Router
 
-Provides endpoints for reviewing and verifying semantic-cache entries.
+Provides endpoints for reviewing and updating semantic-cache entries.
 """
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
 from ..config import ApplicationConfig
 from ..rag.cache import SemanticCache
 
 
+class AnswerVerificationUpdate(BaseModel):
+	verified: bool
+
+
+class AnswerTextUpdate(BaseModel):
+	text: str = Field(min_length=1)
+
+
 class CacheRouter:
 	"""Semantic Cache Router
 
-	Provides endpoints for listing unverified questions and verifying their answers.
+	Provides endpoints for listing unverified questions and updating cached answers.
 	"""
 
 	def __init__(self) -> None:
@@ -34,9 +43,14 @@ class CacheRouter:
 			methods=["GET"],
 		)
 		self.router.add_api_route(
-			"/verify/{questionId}",
-			self.verifyQuestion,
-			methods=["POST"],
+			"/answer/{answerId}/verification",
+			self.updateAnswerVerification,
+			methods=["PATCH"]
+		)
+		self.router.add_api_route(
+			"/answer/{answerId}/text",
+			self.updateAnswerText,
+			methods=["PATCH"]
 		)
 
 	def getUnverifiedQuestions(self) -> dict[str, list[int]]:
@@ -52,9 +66,19 @@ class CacheRouter:
 			raise HTTPException(status_code=404, detail="Question not found")
 		return question
 
-	def verifyQuestion(self, questionId: int) -> dict[str, int | bool]:
-		"""Mark the answer associated with a question as verified."""
+	def updateAnswerVerification(self, answerId: int, update: AnswerVerificationUpdate) -> dict[str, int | bool]:
+		"""Set an answer's verification state."""
 		config = ApplicationConfig.load().rag
-		if not SemanticCache.verifyQuestion(config.semantic_cache_database_path, questionId):
-			raise HTTPException(status_code=404, detail="Question not found")
-		return {"questionId": questionId, "verified": True}
+		if not SemanticCache.updateAnswerVerification(config.semantic_cache_database_path, answerId, update.verified):
+			raise HTTPException(status_code=404, detail="Answer not found")
+		return {"answerId": answerId, "verified": update.verified}
+
+	def updateAnswerText(self, answerId: int, update: AnswerTextUpdate) -> dict[str, int | str]:
+		"""Replace an answer's text."""
+		text = update.text.strip()
+		if not text:
+			raise HTTPException(status_code=422, detail="Answer text cannot be empty")
+		config = ApplicationConfig.load().rag
+		if not SemanticCache.updateAnswerText(config.semantic_cache_database_path, answerId, text):
+			raise HTTPException(status_code=404, detail="Answer not found")
+		return {"answerId": answerId, "text": text}

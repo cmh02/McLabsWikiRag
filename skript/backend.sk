@@ -1,0 +1,102 @@
+###
+
+--- SKRIPT INFORMATION ---
+
+MCL - Backend Connector
+Author: @cmh02
+Version: 1.0
+
+--- DEVELOPER NOTES ---
+
+This script provides utilities for connecting to the backend.
+
+It is expected that infisical secrets will have been loaded into RAM variables.
+###
+
+options:
+    INFISICAL_PROPERTIES_FILE: plugins/Skript/infisical.properties
+
+import:
+    java.lang.System
+    com.google.gson.JsonParser
+
+on script load:
+    
+    # Load infisical secrets and validate
+    infisical_loadSecrets("{@INFISICAL_PROPERTIES_FILE}")
+    if {-infisical::API_URL} is not set:
+        backend_messageLogFile("Infisical secrets failed to load API URL!")
+    if {-infisical::API_TOKEN} is not set:
+        backend_messageLogFile("Infisical secrets failed to load API token!")
+
+    # Do health check to see if backend is reachable
+    run section {backend::api::health::check} async and store result in {_status} and wait
+    if {_status} is not true:
+        backend_messageLogFile("Backend health check failed! Please check the backend service.")
+        stop
+
+# Log wrapper for backend work
+function backend_messageLogFile(message: strings="Error in Debugger Message - No Input Given!", addNewline: boolean=false, severity: string="NORMAL"):
+	messageLogFile("Backend", {_message::*}, "backend.log", {_addNewline}, {_severity})
+
+# Convert a JSON string into a JSON object (for values returned across async sections)
+function backend_jsonFromString(json: string) :: object:
+    return JsonParser.parseString({_json}).getAsJsonObject()
+
+# Easy conversion from an HTTP response body to a JSON object
+function backend_jsonFromResponse(response: object) :: object:
+    return JsonParser.parseString({_response}.body()).getAsJsonObject()
+
+# Parse a string value from a JSON object, converting a string result to JSON when needed
+function backend_parser_stringFromJson(json: object, key: string) :: string:
+    if {_json}.has({_key}) is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+    if {_json}.has({_key}) is false:
+        return {_none}
+    return {_json}.get({_key}).getAsString()
+
+# Parse a list of string values from a JSON object, converting a string result when needed
+function backend_parser_stringListFromJson(json: object, key: string) :: strings:
+    if {_json}.has({_key}) is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+    if {_json}.has({_key}) is false:
+        return {_none::*}
+    set {_el} to {_json}.get({_key})
+    if {_el}.isJsonArray() is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+        if {_json}.has({_key}) is false:
+            return {_none::*}
+        set {_el} to {_json}.get({_key})
+    if {_el}.isJsonArray() is false:
+        return {_none::*}
+    loop ...{_el}.getAsJsonArray():
+        if loop-value.isJsonNull() is false:
+            add loop-value.getAsString() to {_out::*}
+    return {_out::*}
+
+# Parse a number from a JSON object, converting a string result to JSON when needed
+function backend_parser_numberFromJson(json: object, key: string) :: number:
+    if {_json}.has({_key}) is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+    if {_json}.has({_key}) is false:
+        return {_none}
+    return {_json}.get({_key}).getAsDouble()
+
+# Parse a list of numbers from a JSON object, converting a string result when needed
+function backend_parser_numberListFromJson(json: object, key: string) :: numbers:
+    if {_json}.has({_key}) is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+    if {_json}.has({_key}) is false:
+        return {_none::*}
+    set {_el} to {_json}.get({_key})
+    if {_el}.isJsonArray() is false:
+        set {_json} to backend_jsonFromString("%{_json}%")
+        if {_json}.has({_key}) is false:
+            return {_none::*}
+        set {_el} to {_json}.get({_key})
+    if {_el}.isJsonArray() is false:
+        return {_none::*}
+    loop ...{_el}.getAsJsonArray():
+        if loop-value.isJsonNull() is false:
+            add loop-value.getAsDouble() to {_out::*}
+    return {_out::*}
